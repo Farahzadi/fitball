@@ -1,0 +1,65 @@
+min_version = "2026.12.7"
+
+[tools]
+go = "1.27.5"
+node = "26.15.0"
+
+[tasks.install]
+description = "Download backend modules and install locked frontend dependencies"
+run = [
+  "go -C backend mod download",
+  "npm --prefix frontend ci",
+]
+
+[tasks.dev]
+description = "Run the local API and Vite development servers"
+depends = ["dev-backend", "dev-frontend"]
+
+[tasks.dev-backend]
+description = "Run the Go API on localhost"
+hide = true
+run = "go -C backend run ./cmd/server"
+
+[tasks.dev-frontend]
+description = "Run the Solid development server on localhost"
+hide = true
+run = "npm --prefix frontend run dev"
+
+[tasks.test]
+description = "Run backend and frontend tests"
+depends = ["test-backend", "test-frontend"]
+
+[tasks.test-backend]
+hide = true
+run = "go -C backend test ./..."
+
+[tasks.test-frontend]
+hide = true
+run = "npm --prefix frontend run test"
+
+[tasks.build]
+description = "Build frontend assets and the Go server"
+run = [
+  "npm --prefix frontend run build",
+  "go -C backend build -o bin/server ./cmd/server",
+]
+
+[tasks.db-setup]
+description = "Create the local development and test databases"
+run = "sh scripts/db-setup.sh"
+
+[tasks.db-reset]
+description = "Reset an explicitly named local development or test database"
+run = "sh scripts/db-reset.sh"
+
+[tasks.migrate]
+description = "Apply pending database migrations to DATABASE_URL"
+run = "go -C backend run ./cmd/migrate up"
+
+[tasks.lint]
+description = "Check Go formatting and vet, TypeScript, and ESLint"
+run = [
+  "test -z \"$(gofmt -l backend/cmd backend/internal)\"",
+  "go -C backend vet ./...",
+  "npm --prefix frontend run lint",
+]
