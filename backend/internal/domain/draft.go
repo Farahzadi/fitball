@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"time"
 )
@@ -38,14 +39,14 @@ type SnapshotPlayer struct {
 	PlayerID      string     `json:"playerId"`
 	Name          string     `json:"name"`
 	Attributes    Attributes `json:"attributes"`
-	Overall       int        `json:"overall"`
+	Overall       float64    `json:"overall"`
 }
 
 type Team struct {
 	ID            string           `json:"id"`
 	DraftResultID string           `json:"-"`
 	Number        int              `json:"number"`
-	TotalStrength int              `json:"totalStrength"`
+	TotalStrength float64          `json:"totalStrength"`
 	Players       []SnapshotPlayer `json:"players"`
 }
 
@@ -57,15 +58,15 @@ type DraftResult struct {
 }
 
 type HistoryPlayer struct {
-	PlayerID string `json:"playerId"`
-	Name     string `json:"name"`
-	Overall  int    `json:"overall"`
+	PlayerID string  `json:"playerId"`
+	Name     string  `json:"name"`
+	Overall  float64 `json:"overall"`
 }
 
 type HistoryTeam struct {
 	ID            string          `json:"id"`
 	Number        int             `json:"number"`
-	TotalStrength int             `json:"totalStrength"`
+	TotalStrength float64         `json:"totalStrength"`
 	Players       []HistoryPlayer `json:"players"`
 }
 
@@ -118,5 +119,5 @@ func addPlayerToTeam(team *Team, player Player) {
 		Overall:    player.Overall,
 	}
 	team.Players = append(team.Players, snapshot)
-	team.TotalStrength += player.Overall
+	team.TotalStrength = math.Round((team.TotalStrength+player.Overall)*10) / 10
 }

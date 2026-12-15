@@ -17,6 +17,7 @@
 - Q: Should past draft results be saved so the user can view them later? → A: Full history — every generated result saved with a timestamp and browsable later.
 - Q: Should version 1 include bulk import of players, or is manual entry enough? → A: Manual entry only in v1; import considered for later versions.
 - Q: When a player is edited after a result is saved, does history show values as at generation time or current values? → A: Snapshot — saved results keep player values from generation time; later edits never change history.
+- Q: What scale should player attribute values and the overall score use? → A: Each of the nine attribute values is an integer from 1 through 10, and the overall score is the weighted average (weighted sum divided by the total weight of 24) rounded half up to one decimal place, giving a range of 1.0 through 10.0.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -31,7 +32,7 @@ A user creates a player by providing a name and a value for each of the nine foo
 **Acceptance Scenarios**:
 
 1. **Given** a user has entered a player name and valid values for all nine attributes, **When** the user saves the player, **Then** the player is added to the player pool with a unique identifier and all entered values are retained.
-2. **Given** a player with known attribute values, **When** the player is saved, **Then** the player's weighted overall score equals the sum of each attribute value multiplied by its fixed weight.
+2. **Given** a player with known attribute values, **When** the player is saved, **Then** the player's weighted overall score equals the sum of each attribute value multiplied by its fixed weight, divided by the total of all weights (24), rounded half up to one decimal place.
 3. **Given** a user has entered an attribute value outside the allowed range or a non-integer value, **When** the user attempts to save the player, **Then** the player is not saved and the user receives a clear message identifying the invalid value and allowed range.
 
 ---
@@ -91,7 +92,7 @@ A user changes the number of teams before generation to suit the available playe
 - **Fewer players than requested teams**: Generation is rejected with a clear message that the team count cannot exceed the number of players; no partial teams are produced.
 - **Player count not divisible by team count**: Complete seeds are distributed normally, remaining players are assigned one per team, and final team sizes differ by at most one player.
 - **Identical weighted overall scores**: Tied players are ordered by their unique internal identifier in ascending order, making seed membership and team generation deterministic.
-- **Attribute values outside the allowed range**: Values below 1, above 100, or non-integer values are rejected with a clear validation message, and neither creation nor modification is saved until all values are valid.
+- **Attribute values outside the allowed range**: Values below 1, above 10, or non-integer values are rejected with a clear validation message, and neither creation nor modification is saved until all values are valid.
 - **Editing after teams are generated**: Existing team results remain unchanged; the user must explicitly regenerate teams to apply current player data.
 - **Team count of zero or one**: Generation is rejected because at least two teams are required.
 - **Team count greater than player count**: Generation is rejected because every team must be able to receive at least one player.
@@ -106,10 +107,10 @@ A user changes the number of teams before generation to suit the available playe
 
 - **FR-001**: Users MUST be able to create a player by providing a name and values for all nine attributes: strength, speed, stamina, dribble, shooting, passing, intelligence, defence, and goalkeeper.
 - **FR-002**: The system MUST assign each created player a unique internal identifier and MUST allow duplicate player names without merging or confusing player records.
-- **FR-003**: The system MUST validate that every attribute value is an integer from 1 through 100, inclusive, where higher values represent greater ability.
+- **FR-003**: The system MUST validate that every attribute value is an integer from 1 through 10, inclusive, where higher values represent greater ability.
 - **FR-004**: The system MUST reject player creation or modification containing a missing, non-integer, or out-of-range attribute value and MUST present a clear message identifying the invalid attribute and allowed range.
 - **FR-005**: The system MUST apply these fixed attribute weights when assessing players: strength 1, speed 3, stamina 2, dribble 3, shooting 3, passing 3, intelligence 3, defence 4, and goalkeeper 2.
-- **FR-006**: The system MUST calculate a player's weighted overall score as the sum of each of the nine attribute values multiplied by its corresponding fixed weight.
+- **FR-006**: The system MUST calculate a player's weighted overall score as the sum of each of the nine attribute values multiplied by its corresponding fixed weight, divided by the total of all fixed weights (24), rounded half up to one decimal place, so the score is always between 1.0 and 10.0.
 - **FR-007**: The system MUST retain created player data, including the player's name, nine attributes, unique identifier, and weighted overall score, so it remains available for later viewing, modification, and team generation.
 - **FR-008**: Users MUST be able to select an existing player and modify the player's name or any of the nine attributes, subject to the same validation required during creation.
 - **FR-009**: The system MUST recalculate and retain a player's weighted overall score whenever that player's attributes are modified.
@@ -130,8 +131,8 @@ A user changes the number of teams before generation to suit the available playe
 
 ### Key Entities *(include if feature involves data)*
 
-- **Player**: A participant in the draft, identified by a unique internal identifier and having a name, nine attribute values, and a calculated weighted overall score. Players can share names without sharing identity.
-- **Attribute**: One of the nine named measures of football ability, each with a value from 1 through 100 for a player and a fixed weight used in the weighted overall calculation.
+- **Player**: A participant in the draft, identified by a unique internal identifier and having a name, nine attribute values, and a calculated weighted overall score from 1.0 through 10.0. Players can share names without sharing identity.
+- **Attribute**: One of the nine named measures of football ability, each with a value from 1 through 10 for a player and a fixed weight used in the weighted overall calculation.
 - **Seed**: A strength tier formed from players ordered by weighted overall score, containing players of similar relative ability for balanced distribution across teams.
 - **Team**: A generated group of players with a membership drawn across seeds and a total strength equal to the sum of its players' weighted overall scores; teams belong to a saved Draft Result.
 - **Draft Result**: A saved team-generation outcome with a timestamp, containing the generated teams and a snapshot of each player's attribute values at generation time.
@@ -149,8 +150,8 @@ A user changes the number of teams before generation to suit the available playe
 
 ## Assumptions
 
-- Attribute values are integers from 1 through 100, higher values are better, and out-of-range values are rejected with a clear message.
-- Weighted overall score equals the sum of each attribute value multiplied by its fixed weight.
+- Attribute values are integers from 1 through 10, higher values are better, and out-of-range values are rejected with a clear message.
+- Weighted overall score equals the sum of each attribute value multiplied by its fixed weight, divided by the total of all weights (24), rounded half up to one decimal place, yielding a range of 1.0 through 10.0.
 - Seeds are strength tiers created by sorting players by weighted overall score in descending order. Each complete seed contains one player per team (its size equals the configured team count), each team receives one player from every complete seed, and any remainder players are distributed so team sizes differ by at most one player.
 - Team generation is deterministic and repeatable for the same unchanged player pool and team count, with tied scores ordered by unique internal identifier in ascending order.
 - Team count must be between two and the number of players, inclusive, is set before generating teams, and defaults to three.

@@ -22,19 +22,19 @@ type AttributeName = (typeof attributeNames)[number];
 type FieldErrors = Readonly<Record<string, string>>;
 
 const defaultAttributes = (): Attributes => ({
-  strength: 50,
-  speed: 50,
-  stamina: 50,
-  dribble: 50,
-  shooting: 50,
-  passing: 50,
-  intelligence: 50,
-  defence: 50,
-  goalkeeper: 50,
+  strength: 5,
+  speed: 5,
+  stamina: 5,
+  dribble: 5,
+  shooting: 5,
+  passing: 5,
+  intelligence: 5,
+  defence: 5,
+  goalkeeper: 5,
 });
 
 const attributeMessage = (name: string) =>
-  `${name} must be an integer between 1 and 100.`;
+  `${name} must be an integer between 1 and 10.`;
 
 export interface PlayerFormProps {
   player?: Player;
@@ -64,7 +64,7 @@ export default function PlayerForm(props: PlayerFormProps) {
     }
     for (const attributeName of attributeNames) {
       const value = attributes()[attributeName];
-      if (!Number.isInteger(value) || value < 1 || value > 100) {
+      if (!Number.isInteger(value) || value < 1 || value > 10) {
         errors[`attributes.${attributeName}`] = attributeMessage(attributeName);
       }
     }
@@ -152,7 +152,7 @@ export default function PlayerForm(props: PlayerFormProps) {
                 type="number"
                 required
                 min="1"
-                max="100"
+                max="10"
                 step="1"
                 inputmode="numeric"
                 value={Number.isFinite(attributes()[attributeName]) ? attributes()[attributeName] : ""}
@@ -162,7 +162,7 @@ export default function PlayerForm(props: PlayerFormProps) {
                 aria-invalid={fieldErrors()[field] ? "true" : "false"}
                 aria-describedby={fieldErrors()[field] ? errorID : `${inputID}-hint`}
               />
-              <small id={`${inputID}-hint`}>Integer from 1 to 100</small>
+              <small id={`${inputID}-hint`}>Integer from 1 to 10</small>
               <Show when={fieldErrors()[field]}>
                 {(message) => (
                   <p id={errorID} role="alert">

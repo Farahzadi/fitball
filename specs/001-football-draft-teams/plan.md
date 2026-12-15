@@ -28,7 +28,7 @@ Generation sorts a copy of the pool by weighted overall descending and UUID asce
 
 **Performance Goals**: Generation and rendered results complete in under 5 seconds for up to 50 players (SC-002); player creation is completable in under 2 minutes (SC-001).
 
-**Constraints**: Single trusted organizer, no accounts/login; manual player entry only; no player deletion or bulk import; duplicate names allowed; every attribute is an integer 1–100; team count defaults to 3 and must be 2..player count; generation is deterministic and atomic; saved results are immutable snapshots. Bind development services to localhost by default and do not expose the unauthenticated service to untrusted networks.
+**Constraints**: Single trusted organizer, no accounts/login; manual player entry only; no player deletion or bulk import; duplicate names allowed; every attribute is an integer 1–10 and every overall score is a weighted average rounded half up to one decimal place, 1.0–10.0; team count defaults to 3 and must be 2..player count; generation is deterministic and atomic; saved results are immutable snapshots. Bind development services to localhost by default and do not expose the unauthenticated service to untrusted networks.
 
 **Scale/Scope**: One organizer, one shared pool, target draft size up to 50 players, complete locally persisted history, four main frontend routes (Players, Generate, History, Draft Result). Matches, schedules, competition management, and multi-user authorization are out of scope.
 

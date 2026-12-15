@@ -82,7 +82,7 @@ func TestCreateDraftDefaultAndOverride(t *testing.T) {
 			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 				t.Fatal(err)
 			}
-			if result.ID != testDraftID || result.Teams[0].Players[0].Attributes.Goalkeeper != 20 {
+			if result.ID != testDraftID || result.Teams[0].Players[0].Attributes.Goalkeeper != 2 {
 				t.Errorf("result = %+v", result)
 			}
 		})
@@ -155,7 +155,7 @@ func TestDraftHistoryAndDetail(t *testing.T) {
 	t.Run("history order and compact players", func(t *testing.T) {
 		fake := &fakePlayerStore{listDrafts: func(context.Context) ([]domain.DraftHistoryEntry, error) {
 			return []domain.DraftHistoryEntry{
-				{ID: testDraftID, CreatedAt: result.CreatedAt, TeamCount: 1, Teams: []domain.HistoryTeam{{ID: "team", Number: 1, TotalStrength: 1510, Players: []domain.HistoryPlayer{{PlayerID: testPlayerID, Name: "Alex", Overall: 1510}}}}},
+				{ID: testDraftID, CreatedAt: result.CreatedAt, TeamCount: 1, Teams: []domain.HistoryTeam{{ID: "team", Number: 1, TotalStrength: 6.1, Players: []domain.HistoryPlayer{{PlayerID: testPlayerID, Name: "Alex", Overall: 6.1}}}}},
 			}, nil
 		}}
 		response := requestPlayer(newRouter(fake), http.MethodGet, "/api/v1/drafts", nil)
@@ -171,7 +171,7 @@ func TestDraftHistoryAndDetail(t *testing.T) {
 			return result, nil
 		}}
 		response := requestPlayer(newRouter(fake), http.MethodGet, "/api/v1/drafts/"+testDraftID, nil)
-		if response.Code != 200 || !strings.Contains(response.Body.String(), `"attributes"`) || !strings.Contains(response.Body.String(), `"goalkeeper":20`) {
+		if response.Code != 200 || !strings.Contains(response.Body.String(), `"attributes"`) || !strings.Contains(response.Body.String(), `"goalkeeper":2`) {
 			t.Errorf("detail response = %s", response.Body.String())
 		}
 	})

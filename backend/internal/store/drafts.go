@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 
 	"fitball/internal/domain"
 )
@@ -88,11 +89,11 @@ func insertDraftPlayer(ctx context.Context, tx *sql.Tx, draftID, teamID string, 
 	attributes := player.Attributes
 	err := tx.QueryRowContext(ctx, `INSERT INTO draft_players (
 		id, draft_result_id, player_id, name, strength, speed, stamina, dribble,
-		shooting, passing, intelligence, defence, goalkeeper, overall
-	) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		shooting, passing, intelligence, defence, goalkeeper
+	) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 	RETURNING id`, draftID, player.PlayerID, player.Name, attributes.Strength, attributes.Speed,
 		attributes.Stamina, attributes.Dribble, attributes.Shooting, attributes.Passing,
-		attributes.Intelligence, attributes.Defence, attributes.Goalkeeper, player.Overall).Scan(&player.ID)
+		attributes.Intelligence, attributes.Defence, attributes.Goalkeeper).Scan(&player.ID)
 	if err != nil {
 		return fmt.Errorf("insert draft player %s: %w", player.PlayerID, err)
 	}
@@ -165,7 +166,7 @@ func readDraftTeams(ctx context.Context, queryer draftQueryer, draftID string) (
 				return nil, fmt.Errorf("scan snapshot membership: %w", err)
 			}
 			team.Players = append(team.Players, player)
-			team.TotalStrength += player.Overall
+			team.TotalStrength = math.Round((team.TotalStrength+player.Overall)*10) / 10
 		}
 		if err := playerRows.Err(); err != nil {
 			playerRows.Close()
@@ -245,7 +246,7 @@ func readHistoryTeams(ctx context.Context, queryer draftQueryer, draftID string)
 				return nil, fmt.Errorf("scan history membership: %w", err)
 			}
 			team.Players = append(team.Players, player)
-			team.TotalStrength += player.Overall
+			team.TotalStrength = math.Round((team.TotalStrength+player.Overall)*10) / 10
 		}
 		if err := playerRows.Err(); err != nil {
 			playerRows.Close()

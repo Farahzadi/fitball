@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"math"
 	"reflect"
 	"sync"
 	"testing"
@@ -43,16 +44,16 @@ func assertCompleteDraft(t *testing.T, result domain.DraftResult, playerCount, t
 		if len(team.Players) != wantSize {
 			t.Errorf("team %d size = %d, want %d", team.Number, len(team.Players), wantSize)
 		}
-		total := 0
+		total := 0.0
 		for _, player := range team.Players {
 			if !canonicalTestUUID(player.ID) || seen[player.PlayerID].PlayerID != "" {
 				t.Errorf("invalid/duplicate snapshot: %+v", player)
 			}
 			seen[player.PlayerID] = player
-			total += player.Overall
+			total = math.Round((total+player.Overall)*10) / 10
 		}
 		if team.TotalStrength != total {
-			t.Errorf("team %d total = %d, want %d", team.Number, team.TotalStrength, total)
+			t.Errorf("team %d total = %v, want %v", team.Number, team.TotalStrength, total)
 		}
 	}
 	if len(seen) != playerCount {
@@ -173,7 +174,7 @@ func TestPostgresHistoryNewestFirstAndSnapshotsIsolatedFromEdits(t *testing.T) {
 	}
 
 	edited := storeTestInput("Edited current player")
-	edited.Attributes.Speed = 100
+	edited.Attributes.Speed = 10
 	if _, err := database.UpdatePlayer(ctx, players[0].ID, edited); err != nil {
 		t.Fatal(err)
 	}
@@ -194,15 +195,15 @@ func TestPostgresHistoryNewestFirstAndSnapshotsIsolatedFromEdits(t *testing.T) {
 	}
 	for _, entry := range history {
 		for _, team := range entry.Teams {
-			total := 0
+			total := 0.0
 			for _, player := range team.Players {
 				if player.Name == "Edited current player" {
 					t.Error("history leaked current-player edit")
 				}
-				total += player.Overall
+				total = math.Round((total+player.Overall)*10) / 10
 			}
 			if team.TotalStrength != total {
-				t.Errorf("history total = %d, want %d", team.TotalStrength, total)
+				t.Errorf("history total = %v, want %v", team.TotalStrength, total)
 			}
 		}
 	}

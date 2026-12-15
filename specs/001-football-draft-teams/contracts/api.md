@@ -10,7 +10,7 @@
 - UUIDs are canonical 36-character UUID strings.
 - Timestamps are RFC 3339 UTC strings, for example `2026-12-14T12:34:56.123Z`.
 - JSON field names are `camelCase`; the nine attribute keys retain the exact specification names.
-- `overall` and `totalStrength` are integers. Clients never submit either value.
+- `overall` and `totalStrength` are numbers with at most one decimal place of precision (for example `6.5`); integral values such as `5.0` serialize as `5`. Clients never submit either value.
 - Successful player list ordering is `id ASC`; history ordering is `createdAt DESC, id DESC`.
 - Requests with a body must use `Content-Type: application/json`. Unknown fields and multiple JSON values are rejected.
 - Error responses never expose SQL, stack traces, or internal implementation details.
@@ -21,19 +21,19 @@
 
 ```json
 {
-  "strength": 50,
-  "speed": 60,
-  "stamina": 55,
-  "dribble": 65,
-  "shooting": 70,
-  "passing": 60,
-  "intelligence": 75,
-  "defence": 80,
-  "goalkeeper": 20
+  "strength": 5,
+  "speed": 6,
+  "stamina": 5,
+  "dribble": 7,
+  "shooting": 7,
+  "passing": 6,
+  "intelligence": 8,
+  "defence": 8,
+  "goalkeeper": 3
 }
 ```
 
-Every key is required in create/update requests. Every value must be a JSON integer from 1 through 100 inclusive.
+Every key is required in create/update requests. Every value must be a JSON integer from 1 through 10 inclusive.
 
 ### Player
 
@@ -42,17 +42,17 @@ Every key is required in create/update requests. Every value must be a JSON inte
   "id": "6a67b9b2-489f-4e43-a391-9c84ea7d8b0f",
   "name": "Alex",
   "attributes": {
-    "strength": 50,
-    "speed": 60,
-    "stamina": 55,
-    "dribble": 65,
-    "shooting": 70,
-    "passing": 60,
-    "intelligence": 75,
-    "defence": 80,
-    "goalkeeper": 20
+    "strength": 5,
+    "speed": 6,
+    "stamina": 5,
+    "dribble": 7,
+    "shooting": 7,
+    "passing": 6,
+    "intelligence": 8,
+    "defence": 8,
+    "goalkeeper": 3
   },
-  "overall": 1510
+  "overall": 6.5
 }
 ```
 
@@ -62,15 +62,15 @@ Every key is required in create/update requests. Every value must be a JSON inte
 {
   "name": "Alex",
   "attributes": {
-    "strength": 50,
-    "speed": 60,
-    "stamina": 55,
-    "dribble": 65,
-    "shooting": 70,
-    "passing": 60,
-    "intelligence": 75,
-    "defence": 80,
-    "goalkeeper": 20
+    "strength": 5,
+    "speed": 6,
+    "stamina": 5,
+    "dribble": 7,
+    "shooting": 7,
+    "passing": 6,
+    "intelligence": 8,
+    "defence": 8,
+    "goalkeeper": 3
   }
 }
 ```
@@ -84,17 +84,17 @@ Every key is required in create/update requests. Every value must be a JSON inte
   "playerId": "6a67b9b2-489f-4e43-a391-9c84ea7d8b0f",
   "name": "Alex",
   "attributes": {
-    "strength": 50,
-    "speed": 60,
-    "stamina": 55,
-    "dribble": 65,
-    "shooting": 70,
-    "passing": 60,
-    "intelligence": 75,
-    "defence": 80,
-    "goalkeeper": 20
+    "strength": 5,
+    "speed": 6,
+    "stamina": 5,
+    "dribble": 7,
+    "shooting": 7,
+    "passing": 6,
+    "intelligence": 8,
+    "defence": 8,
+    "goalkeeper": 3
   },
-  "overall": 1510
+  "overall": 6.5
 }
 ```
 
@@ -108,7 +108,7 @@ A compact snapshot identity used in history lists:
 {
   "playerId": "6a67b9b2-489f-4e43-a391-9c84ea7d8b0f",
   "name": "Alex",
-  "overall": 1510
+  "overall": 6.5
 }
 ```
 
@@ -118,7 +118,7 @@ A compact snapshot identity used in history lists:
 {
   "id": "b53a28de-b4a8-45a7-8984-f0d5a44178ce",
   "number": 1,
-  "totalStrength": 4140,
+  "totalStrength": 20.5,
   "players": ["SnapshotPlayer objects"]
 }
 ```
@@ -161,7 +161,7 @@ All non-2xx responses use:
     "fields": [
       {
         "field": "attributes.speed",
-        "message": "speed must be an integer between 1 and 100."
+        "message": "speed must be an integer between 1 and 10."
       }
     ]
   }
@@ -197,14 +197,14 @@ Example attribute error:
     "fields": [
       {
         "field": "attributes.goalkeeper",
-        "message": "goalkeeper must be an integer between 1 and 100."
+        "message": "goalkeeper must be an integer between 1 and 10."
       }
     ]
   }
 }
 ```
 
-The same message applies when the value is missing, fractional, a string, below 1, or above 100. Multiple invalid attributes may be returned together.
+The same message applies when the value is missing, fractional, a string, below 1, or above 10. Multiple invalid attributes may be returned together.
 
 ### Update player
 

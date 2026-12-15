@@ -60,8 +60,8 @@ func storeTestInput(name string) domain.PlayerInput {
 	return domain.PlayerInput{
 		Name: name,
 		Attributes: domain.Attributes{
-			Strength: 50, Speed: 60, Stamina: 55, Dribble: 65, Shooting: 70,
-			Passing: 60, Intelligence: 75, Defence: 80, Goalkeeper: 20,
+			Strength: 5, Speed: 6, Stamina: 5, Dribble: 6, Shooting: 7,
+			Passing: 6, Intelligence: 7, Defence: 8, Goalkeeper: 2,
 		},
 	}
 }
@@ -98,8 +98,8 @@ func TestPostgresCreateAndListPlayers(t *testing.T) {
 	if created.Name != "Alex" {
 		t.Errorf("stored name = %q, want trimmed Alex", created.Name)
 	}
-	if created.Overall != 1510 {
-		t.Errorf("generated overall = %d, want 1510", created.Overall)
+	if created.Overall != 6.1 {
+		t.Errorf("generated overall = %v, want 6.1", created.Overall)
 	}
 	if created.Attributes != storeTestInput("Alex").Attributes {
 		t.Errorf("attributes = %+v", created.Attributes)
@@ -159,7 +159,7 @@ func TestPostgresPlayerConstraintsRejectInvalidRows(t *testing.T) {
 	}{
 		{name: "blank name", mutate: func(input *domain.PlayerInput) { input.Name = "  " }},
 		{name: "zero attribute", mutate: func(input *domain.PlayerInput) { input.Attributes.Speed = 0 }},
-		{name: "attribute above range", mutate: func(input *domain.PlayerInput) { input.Attributes.Defence = 101 }},
+		{name: "attribute above range", mutate: func(input *domain.PlayerInput) { input.Attributes.Defence = 11 }},
 		{name: "negative attribute", mutate: func(input *domain.PlayerInput) { input.Attributes.Goalkeeper = -1 }},
 	}
 	for _, test := range tests {
@@ -201,8 +201,8 @@ func TestPostgresUpdatePlayerFullyReplacesOnlySelectedPlayer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdatePlayer: %v", err)
 	}
-	if updated.ID != second.ID || updated.Name != "Updated" || updated.Attributes != input.Attributes || updated.Overall != 129 {
-		t.Errorf("updated player = %+v, want full replacement and overall 129", updated)
+	if updated.ID != second.ID || updated.Name != "Updated" || updated.Attributes != input.Attributes || updated.Overall != 5.4 {
+		t.Errorf("updated player = %+v, want full replacement and overall 5.4", updated)
 	}
 
 	players, err := database.ListPlayers(ctx)
@@ -232,7 +232,7 @@ func TestPostgresUpdatePlayerNotFoundAndInvalidLeavePoolUnchanged(t *testing.T) 
 		t.Fatalf("not-found error = %v, want ErrPlayerNotFound", err)
 	}
 	invalid := storeTestInput("Invalid")
-	invalid.Attributes.Speed = 101
+	invalid.Attributes.Speed = 11
 	if _, err := database.UpdatePlayer(ctx, original.ID, invalid); err == nil {
 		t.Fatal("constraint-violating update unexpectedly succeeded")
 	}
@@ -263,11 +263,11 @@ func TestPostgresUpdatePlayerDoesNotWriteHistory(t *testing.T) {
 	attributes := player.Attributes
 	if _, err := database.ExecContext(ctx, `INSERT INTO draft_players (
 		id, draft_result_id, player_id, name, strength, speed, stamina, dribble,
-		shooting, passing, intelligence, defence, goalkeeper, overall
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+		shooting, passing, intelligence, defence, goalkeeper
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
 		snapshotID, draftID, player.ID, player.Name, attributes.Strength, attributes.Speed,
 		attributes.Stamina, attributes.Dribble, attributes.Shooting, attributes.Passing,
-		attributes.Intelligence, attributes.Defence, attributes.Goalkeeper, player.Overall,
+		attributes.Intelligence, attributes.Defence, attributes.Goalkeeper,
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +279,7 @@ func TestPostgresUpdatePlayerDoesNotWriteHistory(t *testing.T) {
 	}
 
 	updatedInput := storeTestInput("Edited")
-	updatedInput.Attributes.Speed = 100
+	updatedInput.Attributes.Speed = 10
 	if _, err := database.UpdatePlayer(ctx, player.ID, updatedInput); err != nil {
 		t.Fatal(err)
 	}
@@ -289,12 +289,12 @@ func TestPostgresUpdatePlayerDoesNotWriteHistory(t *testing.T) {
 		}
 	}
 	var snapshotName string
-	var snapshotOverall int
+	var snapshotOverall float64
 	if err := database.QueryRowContext(ctx, `SELECT name, overall FROM draft_players WHERE id = $1`, snapshotID).Scan(&snapshotName, &snapshotOverall); err != nil {
 		t.Fatal(err)
 	}
-	if snapshotName != "Current" || snapshotOverall != 1510 {
-		t.Errorf("history mutated to name %q overall %d", snapshotName, snapshotOverall)
+	if snapshotName != "Current" || snapshotOverall != 6.1 {
+		t.Errorf("history mutated to name %q overall %v", snapshotName, snapshotOverall)
 	}
 }
 

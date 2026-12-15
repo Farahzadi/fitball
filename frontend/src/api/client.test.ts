@@ -78,7 +78,7 @@ describe("apiFetch", () => {
             fields: [
               {
                 field: "attributes.speed",
-                message: "speed must be an integer between 1 and 100.",
+                message: "speed must be an integer between 1 and 10.",
               },
             ],
           },
@@ -93,7 +93,7 @@ describe("apiFetch", () => {
       code: "VALIDATION_ERROR",
       message: "One or more fields are invalid.",
       fieldErrors: {
-        "attributes.speed": "speed must be an integer between 1 and 100.",
+        "attributes.speed": "speed must be an integer between 1 and 10.",
       },
       globalMessage: null,
     });
@@ -190,21 +190,21 @@ describe("player client methods", () => {
   const input: PlayerInput = {
     name: "Alex",
     attributes: {
-      strength: 50,
-      speed: 60,
-      stamina: 55,
-      dribble: 65,
-      shooting: 70,
-      passing: 60,
-      intelligence: 75,
-      defence: 80,
-      goalkeeper: 20,
+      strength: 5,
+      speed: 6,
+      stamina: 5,
+      dribble: 6,
+      shooting: 7,
+      passing: 6,
+      intelligence: 7,
+      defence: 8,
+      goalkeeper: 2,
     },
   };
   const player: Player = {
     id: "6a67b9b2-489f-4e43-a391-9c84ea7d8b0f",
     ...input,
-    overall: 1510,
+    overall: 6.5,
   };
 
   it("creates and lists typed players", async () => {
@@ -224,14 +224,14 @@ describe("player client methods", () => {
 
   it("sends a complete update to the canonical player ID and decodes the response", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse(200, { ...player, name: "Updated", overall: 1590 }),
+      jsonResponse(200, { ...player, name: "Updated", overall: 6.7 }),
     );
     vi.stubGlobal("fetch", fetchMock);
     const controller = new AbortController();
 
     await expect(
       updatePlayer(player.id, input, { signal: controller.signal }),
-    ).resolves.toMatchObject({ id: player.id, name: "Updated", overall: 1590 });
+    ).resolves.toMatchObject({ id: player.id, name: "Updated", overall: 6.7 });
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe(`/api/v1/players/${player.id}`);
     expect(init?.method).toBe("PUT");
@@ -251,7 +251,7 @@ describe("player client methods", () => {
             message: "One or more fields are invalid.",
             fields: [{
               field: "attributes.defence",
-              message: "defence must be an integer between 1 and 100.",
+              message: "defence must be an integer between 1 and 10.",
             }],
           },
         }),
@@ -264,7 +264,7 @@ describe("player client methods", () => {
       status: 400,
       code: "VALIDATION_ERROR",
       fieldErrors: {
-        "attributes.defence": "defence must be an integer between 1 and 100.",
+        "attributes.defence": "defence must be an integer between 1 and 10.",
       },
       globalMessage: null,
     });
@@ -296,10 +296,10 @@ describe("draft client methods", () => {
     playerId: "6a67b9b2-489f-4e43-a391-9c84ea7d8b0f",
     name: "Alex",
     attributes: {
-      strength: 50, speed: 60, stamina: 55, dribble: 65, shooting: 70,
-      passing: 60, intelligence: 75, defence: 80, goalkeeper: 20,
+      strength: 5, speed: 6, stamina: 5, dribble: 6, shooting: 7,
+      passing: 6, intelligence: 7, defence: 8, goalkeeper: 2,
     },
-    overall: 1510,
+    overall: 6.5,
   };
   const draft: DraftResult = {
     id: "54d9c44b-b3a9-4386-9ae6-01db6b7a1db9",
@@ -308,7 +308,7 @@ describe("draft client methods", () => {
     teams: [{
       id: "b53a28de-b4a8-45a7-8984-f0d5a44178ce",
       number: 1,
-      totalStrength: 1510,
+      totalStrength: 6.5,
       players: [snapshot],
     }],
   };
@@ -332,18 +332,18 @@ describe("draft client methods", () => {
       teams: [{
         id: draft.teams[0]!.id,
         number: 1,
-        totalStrength: 1510,
-        players: [{ playerId: snapshot.playerId, name: "Historical Alex", overall: 1400 }],
+        totalStrength: 5.5,
+        players: [{ playerId: snapshot.playerId, name: "Historical Alex", overall: 5.5 }],
       }],
     };
-    const oldSnapshot = { ...snapshot, name: "Historical Alex", overall: 1400 };
+    const oldSnapshot = { ...snapshot, name: "Historical Alex", overall: 5.5 };
     const fetchMock = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(jsonResponse(200, { drafts: [history] }))
       .mockResolvedValueOnce(jsonResponse(200, { ...draft, teams: [{ ...draft.teams[0]!, players: [oldSnapshot] }] }));
     vi.stubGlobal("fetch", fetchMock);
     await expect(listDraftHistory()).resolves.toEqual([history]);
     await expect(getDraftResult(draft.id)).resolves.toMatchObject({
-      teams: [{ players: [{ name: "Historical Alex", overall: 1400 }] }],
+      teams: [{ players: [{ name: "Historical Alex", overall: 5.5 }] }],
     });
     expect(fetchMock.mock.calls[1]?.[0]).toBe(`/api/v1/drafts/${draft.id}`);
   });

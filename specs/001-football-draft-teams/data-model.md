@@ -13,21 +13,21 @@ There is one shared player pool represented by one `players` table. There is no 
 
 | Attribute | Column name | Weight | Valid value |
 |---|---|---:|---|
-| Strength | `strength` | 1 | Integer 1–100 |
-| Speed | `speed` | 3 | Integer 1–100 |
-| Stamina | `stamina` | 2 | Integer 1–100 |
-| Dribble | `dribble` | 3 | Integer 1–100 |
-| Shooting | `shooting` | 3 | Integer 1–100 |
-| Passing | `passing` | 3 | Integer 1–100 |
-| Intelligence | `intelligence` | 3 | Integer 1–100 |
-| Defence | `defence` | 4 | Integer 1–100 |
-| Goalkeeper | `goalkeeper` | 2 | Integer 1–100 |
+| Strength | `strength` | 1 | Integer 1–10 |
+| Speed | `speed` | 3 | Integer 1–10 |
+| Stamina | `stamina` | 2 | Integer 1–10 |
+| Dribble | `dribble` | 3 | Integer 1–10 |
+| Shooting | `shooting` | 3 | Integer 1–10 |
+| Passing | `passing` | 3 | Integer 1–10 |
+| Intelligence | `intelligence` | 3 | Integer 1–10 |
+| Defence | `defence` | 4 | Integer 1–10 |
+| Goalkeeper | `goalkeeper` | 2 | Integer 1–10 |
 
 For values `a_i` and weights `w_i`:
 
-`overall = Σ(a_i × w_i)`
+`overall = round_half_up(Σ(a_i × w_i) / 24, 1)`
 
-The possible overall range is 24–2400. The same fixed formula applies to current players and snapshots. Weights are domain constants documented in code and migrations, not user-editable settings.
+The possible overall range is 1.0–10.0. The same fixed formula applies to current players and snapshots. Weights are domain constants documented in code and migrations, not user-editable settings.
 
 ## Persisted entities
 
@@ -37,10 +37,10 @@ The possible overall range is 24–2400. The same fixed formula applies to curre
 |---|---|---|
 | `id` | `uuid` | Primary key; default `gen_random_uuid()`; unique internal identity. |
 | `name` | `text` | Required, non-blank after trimming. No uniqueness constraint; duplicate names are allowed. |
-| `strength`, `speed`, `stamina`, `dribble`, `shooting`, `passing`, `intelligence`, `defence`, `goalkeeper` | `smallint` each | `NOT NULL`; each has `CHECK (value BETWEEN 1 AND 100)`. |
-| `overall` | `smallint` | `GENERATED ALWAYS AS (strength*1 + speed*3 + stamina*2 + dribble*3 + shooting*3 + passing*3 + intelligence*3 + defence*4 + goalkeeper*2) STORED`. |
+| `strength`, `speed`, `stamina`, `dribble`, `shooting`, `passing`, `intelligence`, `defence`, `goalkeeper` | `smallint` each | `NOT NULL`; each has `CHECK (value BETWEEN 1 AND 10)`. |
+| `overall` | `numeric(3,1)` | `GENERATED ALWAYS AS (ROUND((strength*1 + speed*3 + stamina*2 + dribble*3 + shooting*3 + passing*3 + intelligence*3 + defence*4 + goalkeeper*2)::numeric / 24.0, 1)) STORED`. |
 
-The database-generated overall is stored with the player, satisfying retention and preventing application/database formula drift. API responses expose it as an integer. Inserts and updates supply name and attributes only, never `id` or `overall`.
+The database-generated overall is stored with the player, satisfying retention and preventing application/database formula drift. API responses expose it as a number with one decimal place. Inserts and updates supply name and attributes only, never `id` or `overall`.
 
 ### AppSettings — `app_settings`
 
@@ -69,8 +69,8 @@ Index `(created_at DESC, id DESC)` for deterministic newest-first history. Every
 | `draft_result_id` | `uuid` | `NOT NULL`; foreign key to `draft_results.id`, `ON DELETE CASCADE`. |
 | `player_id` | `uuid` | `NOT NULL`; original internal player UUID, retained as a logical reference only. |
 | `name` | `text` | `NOT NULL`; copied at generation time. |
-| Nine attribute columns | `smallint` each | Same names and `1–100` checks as `players`; copied at generation time. |
-| `overall` | `smallint` | `NOT NULL`; copied at generation time, with a check equal to the weighted expression and range 24–2400. |
+| Nine attribute columns | `smallint` each | Same names and `1–10` checks as `players`; copied at generation time. |
+| `overall` | `numeric(3,1)` | `NOT NULL`; copied at generation time, with a check equal to the weighted expression and range 1.0–10.0. |
 
 Constraints:
 - `UNIQUE (draft_result_id, player_id)` ensures a player appears once in a draft.
@@ -146,7 +146,7 @@ In exact membership cardinality, one `DraftPlayerSnapshot` belongs to one `Team`
 
 - Name must be present and non-blank after trimming. Store the trimmed form.
 - All nine attributes are required. JSON numbers must have integer values; strings, floats, nulls, and omitted fields are invalid.
-- Each attribute must be from 1 through 100 inclusive. A validation error identifies the specific attribute and the allowed range.
+- Each attribute must be from 1 through 10 inclusive. A validation error identifies the specific attribute and the allowed range.
 - All fields are validated before any write. Update is a full replacement of editable fields, so omitted attributes are not treated as unchanged.
 - Duplicate names are valid and never merge records. Selection and update use UUID only.
 - Overall is recalculated automatically on insert/update by the generated column.

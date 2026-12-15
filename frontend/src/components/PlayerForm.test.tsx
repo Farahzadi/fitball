@@ -29,15 +29,15 @@ const attributeNames = [
 ] as const;
 
 const validAttributes: Attributes = {
-  strength: 50,
-  speed: 60,
-  stamina: 55,
-  dribble: 65,
-  shooting: 70,
-  passing: 60,
-  intelligence: 75,
-  defence: 80,
-  goalkeeper: 20,
+  strength: 5,
+  speed: 6,
+  stamina: 5,
+  dribble: 6,
+  shooting: 7,
+  passing: 6,
+  intelligence: 7,
+  defence: 8,
+  goalkeeper: 2,
 };
 
 let dispose: (() => void) | undefined;
@@ -87,9 +87,10 @@ describe("PlayerForm create mode", () => {
       expect(element.type).toBe("number");
       expect(element.required).toBe(true);
       expect(element.min).toBe("1");
-      expect(element.max).toBe("100");
+      expect(element.max).toBe("10");
       expect(element.step).toBe("1");
       expect(container?.querySelector(`label[for="player-${name}"]`)).not.toBeNull();
+      expect(container?.querySelector(`#player-${name}-hint`)?.textContent).toBe("Integer from 1 to 10");
     }
     expect(container?.querySelector("#player-overall")).toBeNull();
     expect(container?.querySelectorAll('input[type="number"]')).toHaveLength(9);
@@ -100,7 +101,7 @@ describe("PlayerForm create mode", () => {
       id: "6a67b9b2-489f-4e43-a391-9c84ea7d8b0f",
       name: "Alex",
       attributes: validAttributes,
-      overall: 1510,
+      overall: 6.5,
     };
     vi.mocked(createPlayer).mockResolvedValue(saved);
     const onSaved = vi.fn();
@@ -118,7 +119,7 @@ describe("PlayerForm create mode", () => {
     });
     await vi.waitFor(() => {
       flush();
-      expect(container?.querySelector("output")?.textContent).toBe("Overall: 1510");
+      expect(container?.querySelector("output")?.textContent).toBe("Overall: 6.5");
     });
     expect(onSaved).toHaveBeenCalledWith(saved);
   });
@@ -131,7 +132,7 @@ describe("PlayerForm create mode", () => {
         400,
         [{
           field: "attributes.speed",
-          message: "speed must be an integer between 1 and 100.",
+          message: "speed must be an integer between 1 and 10.",
         }],
       ),
     );
@@ -141,7 +142,7 @@ describe("PlayerForm create mode", () => {
 
     await vi.waitFor(() =>
       expect(container?.querySelector("#player-speed-error")?.textContent).toBe(
-        "speed must be an integer between 1 and 100.",
+        "speed must be an integer between 1 and 10.",
       ),
     );
     expect(input("speed").getAttribute("aria-invalid")).toBe("true");
@@ -166,7 +167,7 @@ describe("PlayerForm create mode", () => {
     );
   });
 
-  it.each(["", "0", "101", "1.5"]) (
+  it.each(["", "0", "11", "1.5"]) (
     "prevents invalid speed submission %p without calling the API",
     async (value) => {
       renderForm();
@@ -177,7 +178,7 @@ describe("PlayerForm create mode", () => {
 
       expect(createPlayer).not.toHaveBeenCalled();
       expect(container?.querySelector("#player-speed-error")?.textContent).toBe(
-        "speed must be an integer between 1 and 100.",
+        "speed must be an integer between 1 and 10.",
       );
     },
   );
@@ -188,7 +189,7 @@ describe("PlayerForm edit mode", () => {
     id: "6a67b9b2-489f-4e43-a391-9c84ea7d8b0f",
     name: "Alex",
     attributes: { ...validAttributes },
-    overall: 1510,
+    overall: 6.5,
   });
 
   it("prefills every saved value and the current overall", () => {
@@ -198,25 +199,25 @@ describe("PlayerForm edit mode", () => {
     for (const name of attributeNames) {
       expect(input(name).value).toBe(String(player.attributes[name]));
     }
-    expect(container?.querySelector("output")?.textContent).toBe("Overall: 1510");
+    expect(container?.querySelector("output")?.textContent).toBe("Overall: 6.5");
     expect(container?.querySelector('button[type="submit"]')?.textContent).toBe("Save changes");
   });
 
   it("submits complete full replacement by UUID and displays recalculated overall", async () => {
     const player = existingPlayer();
-    const changedAttributes = { ...validAttributes, speed: 100, defence: 90 };
+    const changedAttributes = { ...validAttributes, speed: 10, defence: 9 };
     const updated: Player = {
       ...player,
       name: "Updated",
       attributes: changedAttributes,
-      overall: 1670,
+      overall: 6.7,
     };
     vi.mocked(updatePlayer).mockResolvedValue(updated);
     const onSaved = vi.fn();
     renderForm({ player, onSaved });
     fill("name", " Updated ");
-    fill("speed", "100");
-    fill("defence", "90");
+    fill("speed", "10");
+    fill("defence", "9");
     submit();
 
     await vi.waitFor(() => expect(updatePlayer).toHaveBeenCalledOnce());
@@ -227,7 +228,7 @@ describe("PlayerForm edit mode", () => {
     expect(createPlayer).not.toHaveBeenCalled();
     await vi.waitFor(() => {
       flush();
-      expect(container?.querySelector("output")?.textContent).toBe("Overall: 1670");
+      expect(container?.querySelector("output")?.textContent).toBe("Overall: 6.7");
     });
     expect(onSaved).toHaveBeenCalledWith(updated);
   });
@@ -239,23 +240,23 @@ describe("PlayerForm edit mode", () => {
         "One or more fields are invalid.",
         "VALIDATION_ERROR",
         400,
-        [{ field: "attributes.speed", message: "speed must be an integer between 1 and 100." }],
+        [{ field: "attributes.speed", message: "speed must be an integer between 1 and 10." }],
       ),
     );
     const onSaved = vi.fn();
     renderForm({ player, onSaved });
     fill("name", "Changed locally");
-    fill("speed", "75");
+    fill("speed", "7");
     submit();
 
     await vi.waitFor(() => expect(updatePlayer).toHaveBeenCalledOnce());
     expect(input("name").value).toBe("Changed locally");
-    expect(input("speed").value).toBe("75");
-    expect(container?.querySelector("output")?.textContent).toBe("Overall: 1510");
+    expect(input("speed").value).toBe("7");
+    expect(container?.querySelector("output")?.textContent).toBe("Overall: 6.5");
     await vi.waitFor(() => {
       flush();
       expect(container?.querySelector("#player-speed-error")?.textContent).toBe(
-        "speed must be an integer between 1 and 100.",
+        "speed must be an integer between 1 and 10.",
       );
     });
     expect(onSaved).not.toHaveBeenCalled();
@@ -265,14 +266,14 @@ describe("PlayerForm edit mode", () => {
   it("prevents an invalid update and preserves the existing overall", async () => {
     const player = existingPlayer();
     renderForm({ player });
-    fill("speed", "101");
+    fill("speed", "11");
     submit();
     await Promise.resolve();
 
     expect(updatePlayer).not.toHaveBeenCalled();
-    expect(container?.querySelector("output")?.textContent).toBe("Overall: 1510");
+    expect(container?.querySelector("output")?.textContent).toBe("Overall: 6.5");
     expect(container?.querySelector("#player-speed-error")?.textContent).toBe(
-      "speed must be an integer between 1 and 100.",
+      "speed must be an integer between 1 and 10.",
     );
   });
 });

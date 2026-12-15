@@ -29,9 +29,9 @@ it("opens immutable full nine-attribute snapshots rather than current player val
     createdAt: "2026-12-14T12:34:56.123Z",
     teamCount: 2,
     teams: [{
-      id: "team", number: 1, totalStrength: 1400,
+      id: "team", number: 1, totalStrength: 6.5,
       players: [{
-        playerId: "player", name: "Historical name", overall: 1400,
+        playerId: "player", name: "Historical name", overall: 6.5,
         attributes: { strength: 1, speed: 2, stamina: 3, dribble: 4, shooting: 5, passing: 6, intelligence: 7, defence: 8, goalkeeper: 9 },
       }],
     }],
@@ -48,6 +48,6 @@ it("opens immutable full nine-attribute snapshots rather than current player val
   expect(getDraftResult).toHaveBeenCalledWith(result.id);
   expect(container?.textContent).not.toContain("Edited current name");
   expect(container?.textContent).toContain("Goalkeeper9");
-  expect(container?.textContent).toContain("Overall: 1400");
-  expect(container?.textContent).toContain("Total strength: 1400");
+  expect(container?.textContent).toContain("Overall: 6.5");
+  expect(container?.textContent).toContain("Total strength: 6.5");
 });

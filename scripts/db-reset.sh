@@ -51,8 +51,9 @@ case $DATABASE_URL in
 esac
 
 echo "db-reset: recreating local database $database_name"
-psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -v db_name="$database_name" \
-  -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = :'db_name' AND pid <> pg_backend_pid();"
+psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -v db_name="$database_name" <<'SQL'
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = :'db_name' AND pid <> pg_backend_pid();
+SQL
 psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -v db_name="$database_name" <<'SQL'
 SELECT format('DROP DATABASE IF EXISTS %I', :'db_name') \gexec
 SELECT format('CREATE DATABASE %I', :'db_name') \gexec

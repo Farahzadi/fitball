@@ -30,12 +30,12 @@ const draft: DraftResult = {
   teams: [1, 2, 3].map((number) => ({
     id: `b53a28de-b4a8-45a7-8984-f0d5a44178c${number}`,
     number,
-    totalStrength: 1510 * number,
+    totalStrength: 2.5 * number,
     players: [{
       playerId: `6a67b9b2-489f-4e43-a391-9c84ea7d8b0${number}`,
       name: `Player ${number}`,
-      attributes: { strength: 50, speed: 60, stamina: 55, dribble: 65, shooting: 70, passing: 60, intelligence: 75, defence: 80, goalkeeper: 20 },
-      overall: 1510 * number,
+      attributes: { strength: 5, speed: 6, stamina: 5, dribble: 6, shooting: 7, passing: 6, intelligence: 7, defence: 8, goalkeeper: 2 },
+      overall: 2.5 * number,
     }],
   })),
 };
@@ -98,7 +98,7 @@ describe("GeneratePage", () => {
       flush();
       expect(container?.textContent).toContain("Team 3");
       expect(container?.textContent).toContain("Player 3");
-      expect(container?.textContent).toContain("Total strength: 4530");
+      expect(container?.textContent).toContain("Total strength: 7.5");
     });
   });
 

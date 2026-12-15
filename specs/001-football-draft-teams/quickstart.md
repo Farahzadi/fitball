@@ -80,18 +80,18 @@ Use a fresh local database for the primary sequence. Enter players manually thro
 ### A. Create and validate players — User Story 1, FR-001–FR-007, SC-001
 
 1. Open Players and create **P1** through **P9**, giving every player all nine attributes.
-2. Choose values so their displayed overalls are distinct and conveniently ranked, for example 900, 850, 800, 750, 700, 650, 600, 550, 500. Use the displayed weighted overall to verify values before generation.
+2. Choose values so their displayed overalls are distinct and conveniently ranked, for example 9.0, 8.5, 8.0, 7.5, 7.0, 6.5, 6.0, 5.5, 5.0. Use the displayed weighted overall to verify values before generation.
 3. Reopen/reload Players.
 
 Expected:
 - Nine players persist with distinct UUIDs, entered values, and overalls.
-- For at least one player, manually verify `overall` equals strength×1 + speed×3 + stamina×2 + dribble×3 + shooting×3 + passing×3 + intelligence×3 + defence×4 + goalkeeper×2.
+- For at least one player, manually verify `overall` equals strength×1 + speed×3 + stamina×2 + dribble×3 + shooting×3 + passing×3 + intelligence×3 + defence×4 + goalkeeper×2, divided by 24 and rounded half up to one decimal place.
 - A normal create can be completed in under two minutes (SC-001).
 - No teams or history entries are created merely by saving players.
 
 Validation checks:
-- Try to save with one attribute omitted, set to 0, set to 101, and set to a fractional value.
-- Each attempt is rejected, identifies the exact attribute, and states integer range 1–100.
+- Try to save with one attribute omitted, set to 0, set to 11, and set to a fractional value.
+- Each attempt is rejected, identifies the exact attribute, and states integer range 1–10.
 - The invalid player/update is not persisted.
 - Create two players with the same display name but different IDs. Both remain independently selectable and editable.
 
@@ -110,7 +110,7 @@ Expected:
 
 ### C. Remainder distribution — FR-014/FR-015, SC-004
 
-1. Add **P10** with an overall below the existing players, for example 450.
+1. Add **P10** with an overall below the existing players, for example 4.5.
 2. Generate again with team count 3.
 
 Expected:

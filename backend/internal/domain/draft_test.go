@@ -3,12 +3,13 @@ package domain
 import (
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"sort"
 	"testing"
 )
 
-func draftTestPlayers(overalls []int) []Player {
+func draftTestPlayers(overalls []float64) []Player {
 	players := make([]Player, len(overalls))
 	for index, overall := range overalls {
 		players[index] = Player{
@@ -33,7 +34,7 @@ func sortedDraftIDs(result DraftResult) []string {
 }
 
 func TestGenerateDraftSeedsAndTieBreak(t *testing.T) {
-	players := draftTestPlayers([]int{500, 900, 700, 900, 600, 800, 400})
+	players := draftTestPlayers([]float64{5.0, 9.0, 7.5, 9.0, 6.1, 8.2, 4.4})
 	original := append([]Player(nil), players...)
 	result, err := GenerateDraft(players, 3)
 	if err != nil {
@@ -71,9 +72,9 @@ func TestGenerateDraftEveryRemainderAndTotals(t *testing.T) {
 		for remainder := 0; remainder < teamCount; remainder++ {
 			playerCount := teamCount*2 + remainder
 			t.Run(fmt.Sprintf("teams=%d/remainder=%d", teamCount, remainder), func(t *testing.T) {
-				players := draftTestPlayers(make([]int, playerCount))
+				players := draftTestPlayers(make([]float64, playerCount))
 				for index := range players {
-					players[index].Overall = (playerCount - index) * 10
+					players[index].Overall = 10.0 - float64(index)*0.5
 				}
 				result, err := GenerateDraft(players, teamCount)
 				if err != nil {
@@ -83,7 +84,7 @@ func TestGenerateDraftEveryRemainderAndTotals(t *testing.T) {
 					t.Fatalf("team shape = %d/%d", len(result.Teams), result.TeamCount)
 				}
 				seen := make(map[string]bool, playerCount)
-				total := 0
+				total := 0.0
 				for index, team := range result.Teams {
 					wantSize := 2
 					if index < remainder {
@@ -92,16 +93,16 @@ func TestGenerateDraftEveryRemainderAndTotals(t *testing.T) {
 					if team.Number != index+1 || len(team.Players) != wantSize {
 						t.Errorf("team %d number/size = %d/%d, want %d/%d", index, team.Number, len(team.Players), index+1, wantSize)
 					}
-					teamTotal := 0
+					teamTotal := 0.0
 					for _, player := range team.Players {
 						if seen[player.PlayerID] {
 							t.Errorf("duplicate player %s", player.PlayerID)
 						}
 						seen[player.PlayerID] = true
-						teamTotal += player.Overall
+						teamTotal = math.Round((teamTotal+player.Overall)*10) / 10
 					}
 					if team.TotalStrength != teamTotal {
-						t.Errorf("team %d total = %d, want %d", team.Number, team.TotalStrength, teamTotal)
+						t.Errorf("team %d total = %v, want %v", team.Number, team.TotalStrength, teamTotal)
 					}
 					total += team.TotalStrength
 				}
@@ -149,7 +150,7 @@ func TestGenerateDraftValidation(t *testing.T) {
 }
 
 func TestGenerateDraftRepeatableAndInputUnchanged(t *testing.T) {
-	players := draftTestPlayers([]int{900, 900, 800, 700, 600, 500, 400, 300, 200, 100})
+	players := draftTestPlayers([]float64{9.0, 9.0, 8.5, 8.0, 7.5, 7.0, 6.5, 6.0, 5.5, 5.0})
 	original := append([]Player(nil), players...)
 	first, err := GenerateDraft(players, 3)
 	if err != nil {

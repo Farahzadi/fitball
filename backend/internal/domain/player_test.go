@@ -9,23 +9,23 @@ func validPlayerInput() PlayerInput {
 	return PlayerInput{
 		Name: "Alex",
 		Attributes: Attributes{
-			Strength:     50,
-			Speed:        60,
-			Stamina:      55,
-			Dribble:      65,
-			Shooting:     70,
-			Passing:      60,
-			Intelligence: 75,
-			Defence:      80,
-			Goalkeeper:   20,
+			Strength:     5,
+			Speed:        6,
+			Stamina:      5,
+			Dribble:      6,
+			Shooting:     7,
+			Passing:      6,
+			Intelligence: 7,
+			Defence:      8,
+			Goalkeeper:   2,
 		},
 	}
 }
 
 func TestAttributesOverallUsesExactWeights(t *testing.T) {
 	input := validPlayerInput()
-	if got, want := input.Attributes.Overall(), 1510; got != want {
-		t.Fatalf("Overall() = %d, want %d", got, want)
+	if got, want := input.Attributes.Overall(), 6.1; got != want {
+		t.Fatalf("Overall() = %v, want %v", got, want)
 	}
 
 	tests := []struct {
@@ -50,21 +50,33 @@ func TestAttributesOverallUsesExactWeights(t *testing.T) {
 				Passing: 1, Intelligence: 1, Defence: 1, Goalkeeper: 1,
 			}
 			test.set(&attributes)
-			if got, want := attributes.Overall(), 24+test.weight; got != want {
-				t.Errorf("Overall() = %d, want %d", got, want)
+			want := float64(24+test.weight) / 24.0
+			want = float64(int(want*10+0.5)) / 10
+			if got := attributes.Overall(); got != want {
+				t.Errorf("Overall() = %v, want %v", got, want)
 			}
 		})
 	}
 }
 
+func TestAttributesOverallRoundsHalfUp(t *testing.T) {
+	attributes := Attributes{
+		Strength: 1, Speed: 1, Stamina: 1, Dribble: 1, Shooting: 1,
+		Passing: 1, Intelligence: 1, Defence: 1, Goalkeeper: 4,
+	}
+	if got := attributes.Overall(); got != 1.3 {
+		t.Errorf("Overall() = %v, want 1.3 from unrounded 1.25", got)
+	}
+}
+
 func TestAttributesOverallBounds(t *testing.T) {
 	minimum := Attributes{Strength: 1, Speed: 1, Stamina: 1, Dribble: 1, Shooting: 1, Passing: 1, Intelligence: 1, Defence: 1, Goalkeeper: 1}
-	maximum := Attributes{Strength: 100, Speed: 100, Stamina: 100, Dribble: 100, Shooting: 100, Passing: 100, Intelligence: 100, Defence: 100, Goalkeeper: 100}
-	if got := minimum.Overall(); got != 24 {
-		t.Errorf("minimum Overall() = %d, want 24", got)
+	maximum := Attributes{Strength: 10, Speed: 10, Stamina: 10, Dribble: 10, Shooting: 10, Passing: 10, Intelligence: 10, Defence: 10, Goalkeeper: 10}
+	if got := minimum.Overall(); got != 1.0 {
+		t.Errorf("minimum Overall() = %v, want 1.0", got)
 	}
-	if got := maximum.Overall(); got != 2400 {
-		t.Errorf("maximum Overall() = %d, want 2400", got)
+	if got := maximum.Overall(); got != 10.0 {
+		t.Errorf("maximum Overall() = %v, want 10.0", got)
 	}
 }
 
@@ -79,7 +91,7 @@ func TestValidatePlayerInput(t *testing.T) {
 		{name: "blank name", mutate: func(input *PlayerInput) { input.Name = " \t\n " }, wantFields: []string{"name"}},
 		{name: "missing strength", mutate: func(input *PlayerInput) { input.Attributes.Strength = 0 }, wantFields: []string{"attributes.strength"}},
 		{name: "negative speed", mutate: func(input *PlayerInput) { input.Attributes.Speed = -1 }, wantFields: []string{"attributes.speed"}},
-		{name: "stamina above range", mutate: func(input *PlayerInput) { input.Attributes.Stamina = 101 }, wantFields: []string{"attributes.stamina"}},
+		{name: "stamina above range", mutate: func(input *PlayerInput) { input.Attributes.Stamina = 11 }, wantFields: []string{"attributes.stamina"}},
 		{name: "missing dribble", mutate: func(input *PlayerInput) { input.Attributes.Dribble = 0 }, wantFields: []string{"attributes.dribble"}},
 		{name: "missing shooting", mutate: func(input *PlayerInput) { input.Attributes.Shooting = 0 }, wantFields: []string{"attributes.shooting"}},
 		{name: "missing passing", mutate: func(input *PlayerInput) { input.Attributes.Passing = 0 }, wantFields: []string{"attributes.passing"}},
@@ -127,7 +139,7 @@ func TestValidatePlayerInput(t *testing.T) {
 						t.Errorf("name message = %q", got.Message)
 					}
 				} else {
-					wantMessage := wantField[len("attributes."):] + " must be an integer between 1 and 100."
+					wantMessage := wantField[len("attributes."):] + " must be an integer between 1 and 10."
 					if got.Message != wantMessage {
 						t.Errorf("field message = %q, want %q", got.Message, wantMessage)
 					}

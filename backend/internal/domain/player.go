@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"math"
 	"strings"
 )
 
@@ -28,7 +29,7 @@ type Player struct {
 	ID         string     `json:"id"`
 	Name       string     `json:"name"`
 	Attributes Attributes `json:"attributes"`
-	Overall    int        `json:"overall"`
+	Overall    float64    `json:"overall"`
 }
 
 type FieldError struct {
@@ -75,10 +76,10 @@ func ValidatePlayerInput(input PlayerInput) error {
 	}
 	for _, attribute := range attributeDefinitions {
 		value := attribute.value(input.Attributes)
-		if value < 1 || value > 100 {
+		if value < 1 || value > 10 {
 			fields = append(fields, FieldError{
 				Field:   "attributes." + attribute.name,
-				Message: fmt.Sprintf("%s must be an integer between 1 and 100.", attribute.name),
+				Message: fmt.Sprintf("%s must be an integer between 1 and 10.", attribute.name),
 			})
 		}
 	}
@@ -88,11 +89,11 @@ func ValidatePlayerInput(input PlayerInput) error {
 	return nil
 }
 
-// Overall returns the fixed-weight score; weights sum to 24.
-func (attributes Attributes) Overall() int {
-	overall := 0
+// Overall returns the weighted average on a 1.0-10.0 scale, rounded half up.
+func (attributes Attributes) Overall() float64 {
+	weightedTotal := 0
 	for _, attribute := range attributeDefinitions {
-		overall += attribute.value(attributes) * attribute.weight
+		weightedTotal += attribute.value(attributes) * attribute.weight
 	}
-	return overall
+	return math.Round(float64(weightedTotal)/24.0*10) / 10
 }

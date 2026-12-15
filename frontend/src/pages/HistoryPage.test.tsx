@@ -25,7 +25,7 @@ afterEach(() => {
 it("renders every timestamped result newest first with memberships and totals", async () => {
   const entry = (id: string, createdAt: string, name: string): DraftHistoryEntry => ({
     id, createdAt, teamCount: 2,
-    teams: [{ id: `${id}-team`, number: 1, totalStrength: 1400, players: [{ playerId: `${id}-player`, name, overall: 1400 }] }],
+    teams: [{ id: `${id}-team`, number: 1, totalStrength: 6.5, players: [{ playerId: `${id}-player`, name, overall: 6.5 }] }],
   });
   vi.mocked(listDraftHistory).mockResolvedValue([
     entry("newest", "2026-12-14T12:34:56.123Z", "New player"),
@@ -43,6 +43,6 @@ it("renders every timestamped result newest first with memberships and totals", 
   expect(text.indexOf("newest")).toBeLessThan(text.indexOf("oldest"));
   expect(text).toContain("2026-12-14T12:34:56.123Z");
   expect(text).toContain("2026-12-13T12:34:56.123Z");
-  expect(text).toContain("Total strength: 1400");
+  expect(text).toContain("Total strength: 6.5");
   expect(container?.querySelector('a[href="/drafts/newest"]')).not.toBeNull();
 });

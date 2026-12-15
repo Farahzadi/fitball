@@ -62,9 +62,9 @@ func (fake *fakePlayerStore) UpdatePlayer(ctx context.Context, id string, input 
 
 func testAttributes() map[string]any {
 	return map[string]any{
-		"strength": 50, "speed": 60, "stamina": 55,
-		"dribble": 65, "shooting": 70, "passing": 60,
-		"intelligence": 75, "defence": 80, "goalkeeper": 20,
+		"strength": 5, "speed": 6, "stamina": 5,
+		"dribble": 6, "shooting": 7, "passing": 6,
+		"intelligence": 7, "defence": 8, "goalkeeper": 2,
 	}
 }
 
@@ -76,15 +76,15 @@ func testDomainInput() domain.PlayerInput {
 	return domain.PlayerInput{
 		Name: "Alex",
 		Attributes: domain.Attributes{
-			Strength: 50, Speed: 60, Stamina: 55, Dribble: 65, Shooting: 70,
-			Passing: 60, Intelligence: 75, Defence: 80, Goalkeeper: 20,
+			Strength: 5, Speed: 6, Stamina: 5, Dribble: 6, Shooting: 7,
+			Passing: 6, Intelligence: 7, Defence: 8, Goalkeeper: 2,
 		},
 	}
 }
 
 func testPersistedPlayer() domain.Player {
 	input := testDomainInput()
-	return domain.Player{ID: testPlayerID, Name: input.Name, Attributes: input.Attributes, Overall: 1510}
+	return domain.Player{ID: testPlayerID, Name: input.Name, Attributes: input.Attributes, Overall: 6.1}
 }
 
 func requestPlayer(router http.Handler, method, target string, body any) *httptest.ResponseRecorder {
@@ -136,8 +136,31 @@ func TestCreatePlayerSuccess(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &player); err != nil {
 		t.Fatal(err)
 	}
-	if player.ID != testPlayerID || player.Name != "Alex" || player.Overall != 1510 {
+	if player.ID != testPlayerID || player.Name != "Alex" || player.Overall != 6.1 {
 		t.Errorf("created player = %+v", player)
+	}
+	if !strings.Contains(response.Body.String(), `"overall":6.1`) {
+		t.Errorf("overall not serialized as JSON number: %s", response.Body.String())
+	}
+}
+
+func TestCreatePlayerSerializesIntegralOverallWithoutTrailingZero(t *testing.T) {
+	fake := &fakePlayerStore{}
+	fake.createPlayer = func(_ context.Context, input domain.PlayerInput) (domain.Player, error) {
+		return domain.Player{ID: testPlayerID, Name: input.Name, Attributes: input.Attributes, Overall: input.Attributes.Overall()}, nil
+	}
+	body := testPlayerBody()
+	attributes := body["attributes"].(map[string]any)
+	for name := range attributes {
+		attributes[name] = 5
+	}
+	response := requestPlayer(newRouter(fake), http.MethodPost, "/api/v1/players", body)
+
+	if response.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201; body = %s", response.Code, response.Body.String())
+	}
+	if !strings.Contains(response.Body.String(), `"overall":5`) || strings.Contains(response.Body.String(), `"overall":5.0`) {
+		t.Errorf("integral overall serialized with trailing zero: %s", response.Body.String())
 	}
 }
 
@@ -166,7 +189,7 @@ func TestListPlayers(t *testing.T) {
 		if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 			t.Fatal(err)
 		}
-		if len(body.Players) != 1 || body.Players[0].Overall != 1510 || body.Players[0].Attributes.Defence != 80 {
+		if len(body.Players) != 1 || body.Players[0].Overall != 6.1 || body.Players[0].Attributes.Defence != 8 {
 			t.Errorf("players = %+v", body.Players)
 		}
 	})
@@ -180,10 +203,10 @@ func TestCreatePlayerRejectsEveryInvalidAttributeClass(t *testing.T) {
 	}{
 		{name: "missing"},
 		{name: "fractional", value: 1.5},
-		{name: "string", value: "50"},
+		{name: "string", value: "5"},
 		{name: "null", value: nil},
 		{name: "below range", value: 0},
-		{name: "above range", value: 101},
+		{name: "above range", value: 11},
 	}
 	for _, attributeName := range attributeNames {
 		for _, class := range classes {
@@ -205,7 +228,7 @@ func TestCreatePlayerRejectsEveryInvalidAttributeClass(t *testing.T) {
 					t.Errorf("error = %+v", apiError)
 				}
 				wantField := "attributes." + attributeName
-				wantMessage := fmt.Sprintf("%s must be an integer between 1 and 100.", attributeName)
+				wantMessage := fmt.Sprintf("%s must be an integer between 1 and 10.", attributeName)
 				if len(apiError.Fields) != 1 || apiError.Fields[0].Field != wantField || apiError.Fields[0].Message != wantMessage {
 					t.Errorf("fields = %+v, want %s: %s", apiError.Fields, wantField, wantMessage)
 				}
@@ -249,9 +272,9 @@ func TestCreatePlayerRejectsBlankNames(t *testing.T) {
 func TestCreatePlayerRejectsInvalidJSON(t *testing.T) {
 	valid, _ := json.Marshal(testPlayerBody())
 	unknownTopLevel := testPlayerBody()
-	unknownTopLevel["overall"] = 2400
+	unknownTopLevel["overall"] = 10.0
 	unknownNested := testPlayerBody()
-	unknownNested["attributes"].(map[string]any)["unknown"] = 50
+	unknownNested["attributes"].(map[string]any)["unknown"] = 5
 
 	tests := []struct {
 		name string
@@ -290,21 +313,21 @@ func TestUpdatePlayerSuccessAndRecalculation(t *testing.T) {
 	}
 	body := testPlayerBody()
 	body["name"] = " Updated "
-	body["attributes"].(map[string]any)["defence"] = 100
+	body["attributes"].(map[string]any)["defence"] = 10
 	response := requestPlayer(newRouter(fake), http.MethodPut, "/api/v1/players/"+testPlayerID, body)
 
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body = %s", response.Code, response.Body.String())
 	}
-	if fake.updateCalls != 1 || fake.lastUpdateID != testPlayerID || fake.lastInput.Name != "Updated" || fake.lastInput.Attributes.Defence != 100 {
+	if fake.updateCalls != 1 || fake.lastUpdateID != testPlayerID || fake.lastInput.Name != "Updated" || fake.lastInput.Attributes.Defence != 10 {
 		t.Errorf("update calls = %d, ID = %q, input = %+v", fake.updateCalls, fake.lastUpdateID, fake.lastInput)
 	}
 	var player domain.Player
 	if err := json.Unmarshal(response.Body.Bytes(), &player); err != nil {
 		t.Fatal(err)
 	}
-	if player.ID != testPlayerID || player.Overall != 1590 || player.Name != "Updated" {
-		t.Errorf("updated player = %+v, want recalculated overall 1590", player)
+	if player.ID != testPlayerID || player.Overall != 6.5 || player.Name != "Updated" {
+		t.Errorf("updated player = %+v, want recalculated overall 6.5", player)
 	}
 }
 
@@ -322,7 +345,7 @@ func TestUpdatePlayerRejectsInvalidInputWithoutChangingPlayer(t *testing.T) {
 	missing := testPlayerBody()
 	delete(missing["attributes"].(map[string]any), "speed")
 	fractional := testPlayerBody()
-	fractional["attributes"].(map[string]any)["defence"] = 99.5
+	fractional["attributes"].(map[string]any)["defence"] = 9.5
 	valid, _ := json.Marshal(testPlayerBody())
 	tests := []struct {
 		name     string
