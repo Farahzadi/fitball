@@ -1,9 +1,10 @@
 {
-  "ai": "opencode",
+  "ai": "claude",
+  "ai_skills": true,
   "allow_symlinks": false,
   "feature_numbering": "sequential",
   "here": false,
-  "integration": "opencode",
+  "integration": "claude",
   "script": "sh",
   "speckit_version": "1.5.0"
 }
