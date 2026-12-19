@@ -25,6 +25,7 @@ func NewRouter(database *store.Postgres) http.Handler {
 func newRouter(playerStore playerStore) http.Handler {
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
+	router.Use(middleware.Logger)
 	router.Use(jsonRecovery)
 	router.Use(middleware.Timeout(30 * time.Second))
 	router.Use(jsonRequestPolicy)

@@ -4,6 +4,11 @@ import {
   createPlayer,
   updatePlayer,
 } from "../api/client";
+import {
+  ATTRIBUTE_META,
+  overallFromAttributes,
+  weightedSum,
+} from "../presentation/players";
 import type { Attributes, Player, PlayerInput } from "../types";
 
 const attributeNames = [
@@ -35,6 +40,13 @@ const defaultAttributes = (): Attributes => ({
 
 const attributeMessage = (name: string) =>
   `${name} must be an integer between 1 and 10.`;
+
+const inputClass = (hasError: boolean) =>
+  [
+    "w-full rounded-lg border bg-surface-inset px-3 py-2 text-text-primary",
+    "focus:border-accent-mint focus:outline-none focus:ring-2 focus:ring-accent-mint",
+    hasError ? "border-error-border" : "border-border-subtle",
+  ].join(" ");
 
 export interface PlayerFormProps {
   player?: Player;
@@ -75,6 +87,23 @@ export default function PlayerForm(props: PlayerFormProps) {
     return { name: trimmedName, attributes: { ...attributes() } };
   };
 
+  const attributesValid = () =>
+    attributeNames.every((attributeName) => {
+      const value = attributes()[attributeName];
+      return Number.isInteger(value) && value >= 1 && value <= 10;
+    });
+
+  const scoreText = () => {
+    if (!attributesValid()) {
+      return "Calculation suspended due to invalid attribute";
+    }
+    const saved = savedPlayer();
+    if (saved !== null) {
+      return `Overall: ${saved.overall}`;
+    }
+    return `Overall: ${overallFromAttributes(attributes()).toFixed(1)}`;
+  };
+
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     setGlobalError(null);
@@ -109,19 +138,31 @@ export default function PlayerForm(props: PlayerFormProps) {
   };
 
   return (
-    <form onSubmit={submit} novalidate>
-      <h2>{props.player ? "Edit player" : "Create player"}</h2>
+    <form onSubmit={submit} novalidate class="space-y-4">
+      <h2 class="text-lg font-semibold text-text-primary">
+        {props.player ? "Edit player" : "Create player"}
+      </h2>
       <Show when={globalError()}>
-        {(message) => <p role="alert">{message()}</p>}
+        {(message) => (
+          <p
+            role="alert"
+            class="rounded-lg border border-error-border bg-error-bg p-3 text-sm text-error-text"
+          >
+            {message()}
+          </p>
+        )}
       </Show>
 
-      <div>
-        <label for="player-name">Name</label>
+      <div class="space-y-1">
+        <label for="player-name" class="text-sm text-text-secondary">
+          Name
+        </label>
         <input
           id="player-name"
           name="name"
           type="text"
           required
+          class={inputClass(Boolean(fieldErrors().name))}
           value={name()}
           onInput={(event) => setName(event.currentTarget.value)}
           aria-invalid={fieldErrors().name ? "true" : "false"}
@@ -129,22 +170,28 @@ export default function PlayerForm(props: PlayerFormProps) {
         />
         <Show when={fieldErrors().name}>
           {(message) => (
-            <p id="player-name-error" role="alert">
+            <p
+              id="player-name-error"
+              role="alert"
+              class="mt-1 text-sm text-error-text"
+            >
               {message()}
             </p>
           )}
         </Show>
       </div>
 
-      <For each={attributeNames}>
-        {(attributeName) => {
+      <For each={ATTRIBUTE_META}>
+        {(meta) => {
+          const attributeName = meta.key;
           const field = `attributes.${attributeName}`;
           const inputID = `player-${attributeName}`;
           const errorID = `${inputID}-error`;
           return (
-            <div>
-              <label for={inputID}>
-                {attributeName[0]!.toUpperCase() + attributeName.slice(1)}
+            <div class="space-y-1">
+              <label for={inputID} class="text-sm text-text-secondary">
+                {meta.label}{" "}
+                <span class="pill ml-1">Weight: {meta.weight}</span>
               </label>
               <input
                 id={inputID}
@@ -155,6 +202,7 @@ export default function PlayerForm(props: PlayerFormProps) {
                 max="10"
                 step="1"
                 inputmode="numeric"
+                class={inputClass(Boolean(fieldErrors()[field]))}
                 value={Number.isFinite(attributes()[attributeName]) ? attributes()[attributeName] : ""}
                 onInput={(event) =>
                   updateAttribute(attributeName, event.currentTarget.valueAsNumber)
@@ -162,10 +210,19 @@ export default function PlayerForm(props: PlayerFormProps) {
                 aria-invalid={fieldErrors()[field] ? "true" : "false"}
                 aria-describedby={fieldErrors()[field] ? errorID : `${inputID}-hint`}
               />
-              <small id={`${inputID}-hint`}>Integer from 1 to 10</small>
+              <small
+                id={`${inputID}-hint`}
+                class="block text-xs text-text-muted"
+              >
+                Integer from 1 to 10
+              </small>
               <Show when={fieldErrors()[field]}>
                 {(message) => (
-                  <p id={errorID} role="alert">
+                  <p
+                    id={errorID}
+                    role="alert"
+                    class="mt-1 text-sm text-error-text"
+                  >
                     {message()}
                   </p>
                 )}
@@ -175,17 +232,39 @@ export default function PlayerForm(props: PlayerFormProps) {
         }}
       </For>
 
-      <button type="submit" disabled={saving()}>
-        {saving() ? "Saving…" : props.player ? "Save changes" : "Create player"}
-      </button>
-      <Show when={props.onCancel}>
-        <button type="button" onClick={() => props.onCancel?.()}>
-          Cancel
+      <div class="flex items-center gap-2">
+        <button
+          type="submit"
+          disabled={saving()}
+          class="rounded-lg bg-accent-mint px-4 py-2 font-medium text-accent-on-mint disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {saving() ? "Saving…" : props.player ? "Save changes" : "Create player"}
         </button>
-      </Show>
-      <Show when={savedPlayer() ?? props.player}>
-        {(player) => <output aria-live="polite">Overall: {player().overall}</output>}
-      </Show>
+        <Show when={props.onCancel}>
+          <button
+            type="button"
+            class="rounded-lg border border-border-strong px-4 py-2 text-text-secondary hover:text-text-primary"
+            onClick={() => props.onCancel?.()}
+          >
+            Cancel
+          </button>
+        </Show>
+      </div>
+
+      <div>
+        <output
+          id="player-overall"
+          aria-live="polite"
+          class="block text-sm text-text-primary"
+        >
+          {scoreText()}
+        </output>
+        <Show when={attributesValid()}>
+          <p id="player-formula" class="text-xs text-text-muted">
+            {weightedSum(attributes())} ÷ 24
+          </p>
+        </Show>
+      </div>
     </form>
   );
 }

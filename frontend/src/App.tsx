@@ -1,35 +1,15 @@
-import { useNavigate, type RouteSectionProps } from "@solidjs/router";
-
-function A(props: { href: string; children: RouteSectionProps["children"] }) {
-  const navigate = useNavigate();
-  return (
-    <a
-      href={props.href}
-      onClick={(event) => {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-          return;
-        }
-        event.preventDefault();
-        navigate(props.href);
-      }}
-    >
-      {props.children}
-    </a>
-  );
-}
+import type { RouteSectionProps } from "@solidjs/router";
+import { createEffect } from "solid-js";
+import { initStore } from "./api/store";
+import AppShell from "./components/AppShell";
 
 export default function App(props: RouteSectionProps) {
-  return (
-    <div class="app-shell">
-      <header>
-        <h1>Fitball Draft Teams</h1>
-        <nav aria-label="Primary navigation">
-          <A href="/">Players</A>
-          <A href="/generate">Generate Teams</A>
-          <A href="/history">History</A>
-        </nav>
-      </header>
-      <main>{props.children}</main>
-    </div>
+  createEffect(
+    () => true,
+    () => {
+      void initStore();
+    },
   );
+
+  return <AppShell>{props.children}</AppShell>;
 }

@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+@theme {
+  --color-surface-base: #0B1512;
+  --color-surface-card: #16211E;
+  --color-surface-inset: #0E1814;
+  --color-border-subtle: #26332D;
+  --color-border-strong: #30363D;
+  --color-text-primary: #F0F4F1;
+  --color-text-secondary: #9DB0A5;
+  --color-text-muted: #6E7F76;
+  --color-accent-mint: #2EE6A0;
+  --color-accent-on-mint: #06231A;
+  --color-accent-soft: #123527;
+  --color-accent-soft-text: #4ADEA5;
+  --color-rating-good: #34D399;
+  --color-rating-warning: #EAB308;
+  --color-rating-danger: #EF4444;
+  --color-success-bg: #123B29;
+  --color-warning-bg: #3A2E10;
+  --color-warning-text: #E8B84B;
+  --color-gold-bg: #2E2410;
+  --color-gold-text: #E8B34B;
+  --color-gold-border: #6B5426;
+  --color-error-bg: #3A1717;
+  --color-error-text: #FCA5A5;
+  --color-error-border: #7F1D1D;
+  --color-team-a: #6D66F0;
+  --color-team-b: #3B82F6;
+  --color-team-c: #22C55E;
+  --color-team-d: #F97316;
+}
+
+body {
+  @apply bg-surface-base text-text-primary antialiased;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent-mint);
+  outline-offset: 2px;
+}
+
+.pill {
+  @apply rounded-full bg-accent-soft text-accent-soft-text;
+  padding: 0.125rem 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}
+
+.stat-card {
+  @apply rounded-lg border border-border-subtle bg-surface-card;
+}
+
+.table-cell {
+  @apply border-b border-border-subtle px-2 py-2 text-left text-sm text-text-secondary;
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  body {
+    background: #fff;
+    color: #000;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block;
+  }
+
+  .print-page-break {
+    page-break-before: always;
+  }
+
+  /* Print Historical Card: only the modal paints, the page behind it does not. */
+  body:has(.print-modal) main {
+    visibility: hidden;
+  }
+
+  .print-modal {
+    visibility: visible;
+  }
+}

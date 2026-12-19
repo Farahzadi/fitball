@@ -5,6 +5,7 @@ import { render } from "@solidjs/web";
 import { flush } from "solid-js";
 import PlayerForm from "./PlayerForm";
 import { ApiClientError, createPlayer, updatePlayer } from "../api/client";
+import { ATTRIBUTE_META } from "../presentation/players";
 import type { Attributes, Player } from "../types";
 
 vi.mock("../api/client", async (importOriginal) => {
@@ -78,6 +79,10 @@ function submit() {
   flush();
 }
 
+function overallText(): string | null | undefined {
+  return container?.querySelector("#player-overall")?.textContent;
+}
+
 describe("PlayerForm create mode", () => {
   it("renders name and all nine constrained attributes without an overall input", () => {
     renderForm();
@@ -92,8 +97,53 @@ describe("PlayerForm create mode", () => {
       expect(container?.querySelector(`label[for="player-${name}"]`)).not.toBeNull();
       expect(container?.querySelector(`#player-${name}-hint`)?.textContent).toBe("Integer from 1 to 10");
     }
-    expect(container?.querySelector("#player-overall")).toBeNull();
+    expect(container?.querySelector('input[id="player-overall"]')).toBeNull();
     expect(container?.querySelectorAll('input[type="number"]')).toHaveLength(9);
+    const overall = container?.querySelector("#player-overall");
+    expect(overall?.tagName.toLowerCase()).toBe("output");
+    expect(overall?.textContent).toBe("Overall: 5.0");
+  });
+
+  it("renders a Weight chip for all nine attributes", () => {
+    renderForm();
+    for (const meta of ATTRIBUTE_META) {
+      expect(
+        container?.querySelector(`label[for="player-${meta.key}"]`)?.textContent,
+      ).toContain(`Weight: ${meta.weight}`);
+    }
+  });
+
+  it("updates the live score and formula as valid attributes change", () => {
+    renderForm();
+    expect(overallText()).toBe("Overall: 5.0");
+    expect(container?.querySelector("#player-formula")?.textContent).toBe(
+      "120 ÷ 24",
+    );
+    fill("speed", "10");
+    expect(overallText()).toBe("Overall: 5.6");
+    expect(container?.querySelector("#player-formula")?.textContent).toBe(
+      "135 ÷ 24",
+    );
+  });
+
+  it("suspends the live score and hides the formula for an invalid attribute", () => {
+    renderForm();
+    fill("speed", "11");
+    expect(overallText()).toBe("Calculation suspended due to invalid attribute");
+    expect(container?.querySelector("#player-formula")).toBeNull();
+  });
+
+  it("rejects a blank name without suspending a valid attribute score", async () => {
+    renderForm();
+    fill("name", "   ");
+    submit();
+    await Promise.resolve();
+
+    expect(createPlayer).not.toHaveBeenCalled();
+    expect(container?.querySelector("#player-name-error")?.textContent).toBe(
+      "name must not be blank.",
+    );
+    expect(overallText()).toBe("Overall: 5.0");
   });
 
   it("submits complete trimmed PlayerInput and displays the API overall", async () => {
@@ -167,6 +217,18 @@ describe("PlayerForm create mode", () => {
     );
   });
 
+  it("calls onCancel without calling the API when Cancel is clicked", () => {
+    const onCancel = vi.fn();
+    renderForm({ onCancel });
+    container
+      ?.querySelector<HTMLButtonElement>('button[type="button"]')
+      ?.click();
+    flush();
+
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(createPlayer).not.toHaveBeenCalled();
+  });
+
   it.each(["", "0", "11", "1.5"]) (
     "prevents invalid speed submission %p without calling the API",
     async (value) => {
@@ -192,14 +254,17 @@ describe("PlayerForm edit mode", () => {
     overall: 6.5,
   });
 
-  it("prefills every saved value and the current overall", () => {
+  it("prefills every saved value and shows the live score for its attributes", () => {
     const player = existingPlayer();
     renderForm({ player });
     expect(input("name").value).toBe("Alex");
     for (const name of attributeNames) {
       expect(input(name).value).toBe(String(player.attributes[name]));
     }
-    expect(container?.querySelector("output")?.textContent).toBe("Overall: 6.5");
+    expect(overallText()).toBe("Overall: 6.1");
+    expect(container?.querySelector("#player-formula")?.textContent).toBe(
+      "147 ÷ 24",
+    );
     expect(container?.querySelector('button[type="submit"]')?.textContent).toBe("Save changes");
   });
 
@@ -233,7 +298,7 @@ describe("PlayerForm edit mode", () => {
     expect(onSaved).toHaveBeenCalledWith(updated);
   });
 
-  it("preserves entered values and prior overall after an API validation rejection", async () => {
+  it("preserves entered values and keeps the live score after an API validation rejection", async () => {
     const player = existingPlayer();
     vi.mocked(updatePlayer).mockRejectedValue(
       new ApiClientError(
@@ -252,7 +317,7 @@ describe("PlayerForm edit mode", () => {
     await vi.waitFor(() => expect(updatePlayer).toHaveBeenCalledOnce());
     expect(input("name").value).toBe("Changed locally");
     expect(input("speed").value).toBe("7");
-    expect(container?.querySelector("output")?.textContent).toBe("Overall: 6.5");
+    expect(overallText()).toBe("Overall: 6.3");
     await vi.waitFor(() => {
       flush();
       expect(container?.querySelector("#player-speed-error")?.textContent).toBe(
@@ -263,7 +328,7 @@ describe("PlayerForm edit mode", () => {
     expect(player).toEqual(existingPlayer());
   });
 
-  it("prevents an invalid update and preserves the existing overall", async () => {
+  it("prevents an invalid update and suspends the live score", async () => {
     const player = existingPlayer();
     renderForm({ player });
     fill("speed", "11");
@@ -271,7 +336,8 @@ describe("PlayerForm edit mode", () => {
     await Promise.resolve();
 
     expect(updatePlayer).not.toHaveBeenCalled();
-    expect(container?.querySelector("output")?.textContent).toBe("Overall: 6.5");
+    expect(overallText()).toBe("Calculation suspended due to invalid attribute");
+    expect(container?.querySelector("#player-formula")).toBeNull();
     expect(container?.querySelector("#player-speed-error")?.textContent).toBe(
       "speed must be an integer between 1 and 10.",
     );

@@ -1,49 +1,343 @@
-import { createEffect, createSignal, For, Show } from "solid-js";
-import { ApiClientError, listDraftHistory } from "../api/client";
-import TeamList from "../components/TeamList";
-import type { DraftHistoryEntry } from "../types";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Show,
+} from "solid-js";
+import { getDraftResult } from "../api/client";
+import {
+  drafts,
+  draftsStatus,
+  draftsWarning,
+  players,
+  refreshDrafts,
+  refreshPlayers,
+} from "../api/store";
+import HistoryCard from "../components/HistoryCard";
+import QuickView from "../components/QuickView";
+import {
+  buildDraftPresentation,
+  buildDraftPresentations,
+} from "../presentation/drafts";
+import {
+  clipboardCsvText,
+  downloadDraftCsv,
+} from "../presentation/export";
+import { draftSeedLabels } from "../presentation/drafts";
+import { buildPlayerPresentations } from "../presentation/players";
+import type { DraftResult } from "../types";
 
 export default function HistoryPage() {
-  const [drafts, setDrafts] = createSignal<DraftHistoryEntry[]>([]);
-  const [loading, setLoading] = createSignal(true);
-  const [error, setError] = createSignal<string | null>(null);
+  const [selectedId, setSelectedId] = createSignal<string | null>(null);
+  const [exportError, setExportError] = createSignal<string | null>(null);
+  const [copyStatus, setCopyStatus] = createSignal<string | null>(null);
+  const [copyFallback, setCopyFallback] = createSignal<string | null>(null);
+  const [copyPending, setCopyPending] = createSignal(false);
 
   createEffect(
     () => true,
     () => {
-      void (async () => {
-        try {
-          setDrafts(await listDraftHistory());
-        } catch (caught) {
-          setError(
-            caught instanceof ApiClientError
-              ? (caught.globalMessage ?? caught.message)
-              : "Unable to load draft history. Please try again.",
-          );
-        } finally {
-          setLoading(false);
-        }
-      })();
+      if (drafts() === null) {
+        void refreshDrafts();
+      }
+      if (players() === null) {
+        void refreshPlayers();
+      }
     },
   );
 
+  const displayIdFor = createMemo(() => {
+    const byId = new Map(
+      buildPlayerPresentations(players() ?? []).map((presentation) => [
+        presentation.id,
+        presentation.displayId,
+      ]),
+    );
+    return (playerId: string) => byId.get(playerId) ?? "";
+  });
+
+  const presentations = createMemo(() =>
+    buildDraftPresentations(drafts() ?? [], displayIdFor()),
+  );
+
+  // Newest selected by default; selection preserved across refreshes while
+  // the UUID still exists, otherwise falls back to the newest entry.
+  createEffect(
+    () => presentations(),
+    (list) => {
+      const current = selectedId();
+      if (!list.some((entry) => entry.id === current)) {
+        setSelectedId(list[0]?.id ?? null);
+      }
+    },
+  );
+
+  const selectedDraft = createMemo(
+    () =>
+      presentations().find((entry) => entry.id === selectedId()) ?? null,
+  );
+
+  const loadSelectedResult = async (): Promise<{
+    result: DraftResult;
+    titleNumber: number;
+    isNewest: boolean;
+  } | null> => {
+    const selected = selectedDraft();
+    if (selected === null) {
+      return null;
+    }
+    const result = await getDraftResult(selected.id);
+    return {
+      result,
+      titleNumber: selected.titleNumber,
+      isNewest: selected.title.includes("Current Session"),
+    };
+  };
+
+  const exportSelected = async () => {
+    setExportError(null);
+    setCopyStatus(null);
+    setCopyFallback(null);
+    try {
+      const loaded = await loadSelectedResult();
+      if (loaded === null) {
+        return;
+      }
+      const presentation = buildDraftPresentation(
+        loaded.result,
+        loaded.titleNumber,
+        loaded.isNewest,
+        displayIdFor(),
+      );
+      const labels = draftSeedLabels(loaded.result);
+      downloadDraftCsv(presentation, {
+        playerRowFor: (_teamNumber, player) => ({
+          displayId: displayIdFor()(player.playerId),
+          draftSeed: labels.get(player.playerId) ?? "",
+        }),
+      });
+    } catch {
+      setExportError("Unable to export the selected draft. Please try again.");
+    }
+  };
+
+  const copySelected = async () => {
+    if (copyPending()) {
+      return;
+    }
+    setExportError(null);
+    setCopyStatus(null);
+    setCopyFallback(null);
+    setCopyPending(true);
+    try {
+      const loaded = await loadSelectedResult();
+      if (loaded === null) {
+        return;
+      }
+      const presentation = buildDraftPresentation(
+        loaded.result,
+        loaded.titleNumber,
+        loaded.isNewest,
+        displayIdFor(),
+      );
+      const labels = draftSeedLabels(loaded.result);
+      const text = clipboardCsvText(presentation, {
+        playerRowFor: (_teamNumber, player) => ({
+          displayId: displayIdFor()(player.playerId),
+          draftSeed: labels.get(player.playerId) ?? "",
+        }),
+      });
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        setCopyStatus("CSV copied to clipboard");
+      } else {
+        setCopyFallback(text);
+      }
+    } catch {
+      try {
+        const loaded = await loadSelectedResult().catch(() => null);
+        if (loaded !== null) {
+          const presentation = buildDraftPresentation(
+            loaded.result,
+            loaded.titleNumber,
+            loaded.isNewest,
+            displayIdFor(),
+          );
+          const labels = draftSeedLabels(loaded.result);
+          setCopyFallback(
+            clipboardCsvText(presentation, {
+              playerRowFor: (_teamNumber, player) => ({
+                displayId: displayIdFor()(player.playerId),
+                draftSeed: labels.get(player.playerId) ?? "",
+              }),
+            }),
+          );
+          return;
+        }
+      } catch {
+        // fall through to the error below
+      }
+      setExportError("Unable to copy the selected draft. Please try again.");
+    } finally {
+      setCopyPending(false);
+    }
+  };
+
+  const playerPoolLabel = () => {
+    const pool = players();
+    return pool === null ? "—" : `${pool.length} Players`;
+  };
+
   return (
-    <section>
-      <h1>Draft History</h1>
-      <Show when={loading()}><p>Loading history…</p></Show>
-      <Show when={error()}>{(message) => <p role="alert">{message()}</p>}</Show>
-      <Show when={!loading() && drafts().length === 0}><p>No drafts have been saved.</p></Show>
-      <For each={drafts()}>
-        {(draft) => (
-          <article data-draft-id={draft.id}>
-            <h2>Draft {draft.id}</h2>
-            <p>Created: {draft.createdAt}</p>
-            <p>Team count: {draft.teamCount}</p>
-            <a href={`/drafts/${draft.id}`}>Open saved draft</a>
-            <TeamList teams={draft.teams} />
-          </article>
-        )}
-      </For>
+    <section class="flex flex-col gap-6">
+      <h1 class="text-2xl font-semibold text-text-primary">Draft History</h1>
+
+      <div class="stat-card grid grid-cols-2 gap-4 p-5 lg:grid-cols-4">
+        <div>
+          <p class="text-sm text-text-secondary">Total Drafts Saved</p>
+          <p class="mt-1 text-xl font-semibold text-text-primary">
+            {drafts()?.length ?? 0}
+          </p>
+        </div>
+        <div>
+          <p class="text-sm text-text-secondary">Last Generated</p>
+          <p class="mt-1 text-xl font-semibold text-text-primary">
+            {presentations()[0]?.createdDisplay ?? "—"}
+          </p>
+        </div>
+        <div>
+          <p class="text-sm text-text-secondary">Active Player Pool</p>
+          <p class="mt-1 text-xl font-semibold text-text-primary">
+            {playerPoolLabel()}
+          </p>
+        </div>
+        <div>
+          <p class="text-sm text-text-secondary">Storage Snapshot Mode</p>
+          <p class="mt-1 text-xl font-semibold text-text-primary">
+            Immutable Snapshots Active
+          </p>
+        </div>
+      </div>
+
+      <Show when={draftsWarning()}>
+        <p
+          role="status"
+          class="rounded-lg border border-border-subtle bg-surface-card px-4 py-2 text-sm text-text-secondary"
+        >
+          Unable to refresh draft history. Showing the last loaded drafts.
+        </p>
+      </Show>
+
+      <Show
+        when={drafts() !== null}
+        fallback={
+          draftsStatus() === "error" ? (
+            <p role="alert" class="text-sm text-error-text">
+              Unable to load draft history.{" "}
+              <button
+                type="button"
+                class="underline"
+                onClick={() => void refreshDrafts()}
+              >
+                Retry
+              </button>
+            </p>
+          ) : (
+            <p class="text-text-secondary">Loading history…</p>
+          )
+        }
+      >
+        <Show
+          when={presentations().length > 0}
+          fallback={
+            <div class="flex flex-col gap-3">
+              <p class="text-text-secondary">No drafts have been saved.</p>
+              <div class="flex gap-2">
+                <button
+                  type="button"
+                  disabled
+                  class="rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-secondary opacity-50"
+                >
+                  Export CSV
+                </button>
+                <button
+                  type="button"
+                  disabled
+                  class="rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-secondary opacity-50"
+                >
+                  Copy CSV
+                </button>
+              </div>
+            </div>
+          }
+        >
+          <div class="flex flex-wrap items-start gap-6">
+            <div class="flex min-w-0 flex-1 flex-col gap-4">
+              <For each={presentations()}>
+                {(draft) => (
+                  <HistoryCard
+                    draft={draft}
+                    selected={selectedId() === draft.id}
+                    onSelect={() => setSelectedId(draft.id)}
+                  />
+                )}
+              </For>
+            </div>
+            <div class="flex w-96 max-w-full shrink-0 flex-col gap-3">
+              <QuickView draft={selectedDraft()} />
+              <div class="flex gap-2">
+                <button
+                  type="button"
+                  disabled={selectedDraft() === null || copyPending()}
+                  onClick={() => void exportSelected()}
+                  class="rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary disabled:opacity-50"
+                >
+                  Export CSV
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedDraft() === null || copyPending()}
+                  onClick={() => void copySelected()}
+                  class="rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary disabled:opacity-50"
+                >
+                  {copyPending() ? "Copying…" : "Copy CSV"}
+                </button>
+              </div>
+              <Show when={copyStatus()}>
+                {(message) => (
+                  <p role="status" class="text-sm text-rating-good">
+                    {message()}
+                  </p>
+                )}
+              </Show>
+              <Show when={exportError()}>
+                {(message) => (
+                  <p role="alert" class="text-sm text-error-text">
+                    {message()}
+                  </p>
+                )}
+              </Show>
+              <Show when={copyFallback()}>
+                {(csv) => (
+                  <div class="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface-card p-3">
+                    <p class="text-sm text-text-secondary">
+                      Select CSV Text and copy it manually:
+                    </p>
+                    <textarea
+                      readonly
+                      aria-label="CSV text"
+                      value={csv()}
+                      rows={6}
+                      class="w-full rounded border border-border-subtle bg-surface-inset px-2 py-1 text-xs text-text-primary"
+                    />
+                  </div>
+                )}
+              </Show>
+            </div>
+          </div>
+        </Show>
+      </Show>
     </section>
   );
 }

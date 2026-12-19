@@ -90,3 +90,84 @@ export interface ApiErrorBody {
 export interface ApiErrorEnvelope {
   error: ApiErrorBody;
 }
+
+export type RatingBand = "good" | "warning" | "danger";
+
+export interface PlayerPresentation {
+  id: string;
+  name: string;
+  attributes: Attributes;
+  overall: number;
+  rosterRank: number;
+  displayId: string;
+  rosterSeed: number;
+  weightedSum: number;
+  ratingBand: RatingBand;
+  searchText: string;
+}
+
+export interface PoolStatistics {
+  totalPlayers: number;
+  averageRating: number;
+  topSeedBase: number;
+  attributeWeighting: string;
+}
+
+export interface TeamPresentation {
+  id: string;
+  number: number;
+  letter: string;
+  name: string;
+  heading: string;
+  colorToken: "team-a" | "team-b" | "team-c" | "team-d";
+  playerCount: number;
+  totalStrength: number;
+  average: number;
+  progressRatio: number;
+  players: SnapshotPlayer[];
+}
+
+export interface DraftPresentation {
+  id: string;
+  createdAt: string;
+  createdDisplay: string;
+  teamCount: number;
+  titleNumber: number;
+  title: string;
+  totalPoolStrength: number;
+  minimumTeamStrength: number;
+  maximumTeamStrength: number;
+  variance: number;
+  balanceLabel: string | null;
+  seedTierSummary: string;
+  sizeDistribution: string;
+  filenameStem: string;
+  teams: TeamPresentation[];
+}
+
+export interface SeedTier {
+  seedNumber: number;
+  members: PlayerPresentation[];
+  average: number;
+}
+
+export interface SeedBreakdown {
+  complete: SeedTier[];
+  remainder: SeedTier | null;
+  q: number;
+  r: number;
+}
+
+export type CurrentRatingState =
+  | { status: "loading" }
+  | { status: "loaded"; current: Player }
+  | { status: "unavailable" };
+
+export interface RatingSnapshotComparison {
+  snapshot: SnapshotPlayer;
+  currentState: CurrentRatingState;
+}
+
+export type DrawerMode = "create" | "edit";
+
+export type StoreStatus = "loading" | "ready" | "error";
