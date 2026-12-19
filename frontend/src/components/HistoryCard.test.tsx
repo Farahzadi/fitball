@@ -131,7 +131,7 @@ describe("HistoryCard", () => {
   it("renders a colored chip per team with letter, name, strength, and player count", () => {
     renderCard({ draft: historyDraft(), selected: false, onSelect: noop });
     const text = container?.textContent ?? "";
-    expect(text).toContain("A TITANS · 9 · 4p");
+    expect(text).toContain("A TITANS · 9.0 · 4p");
     expect(text).toContain("B ROVERS · 8.5 · 3p");
     const chips = Array.from(container?.querySelectorAll("span") ?? []);
     const teamAChip = chips.find((chip) =>
@@ -171,6 +171,21 @@ describe("HistoryCard", () => {
       new MouseEvent("click", { bubbles: true }),
     );
     expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it("selects via Enter and Space but not when the snapshot link is activated", () => {
+    const onSelect = vi.fn();
+    renderCard({ draft: historyDraft(), selected: false, onSelect });
+    for (const key of ["Enter", " "]) {
+      cardElement()?.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+      );
+    }
+    expect(onSelect).toHaveBeenCalledTimes(2);
+    container
+      ?.querySelector("a")
+      ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    expect(onSelect).toHaveBeenCalledTimes(2);
   });
 
   it("links View Full Snapshot to the draft detail route", () => {

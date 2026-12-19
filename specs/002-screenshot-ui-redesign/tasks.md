@@ -210,3 +210,23 @@ Task: "T029 [P] [US3] Create frontend/src/components/SeedBreakdown.test.tsx"
 - Backend (`backend/`), migrations, and the existing REST contract (contracts/api.md) are frozen: no task may change them
 - Commit after each task or logical group; stop at any checkpoint to validate the story independently
 - Solid templates use `class`, never `className` (plan.md constraints)
+
+---
+
+## Phase 8: Convergence
+
+- [X] T044 Make tab active state reactive in frontend/src/components/AppShell.tsx (derive `active` inside tracked scope from `location.pathname` instead of reading it once in the component body) and add an AppShell.test.tsx case that navigates between routes with the shell mounted, asserting the active underline moves per US1/AC2 (contradicts)
+- [X] T045 Complete the print stylesheet in frontend/src/styles.css and result markup in frontend/src/components/TeamList.tsx/TeamCard.tsx: override surface/text tokens to dark-on-white ink-saving colors under `@media print`, and apply `.print-page-break` (or `break-before: page`) per team card so each team prints on its own page per FR-022 (partial)
+- [X] T046 Restyle frontend/src/components/SeedBreakdown.tsx as a dark `stat-card` panel with a tier-panel grid, token text classes on every element, and complete the callout to state that each complete seed contains one player per team and remainders are distributed evenly per FR-016 (partial)
+- [X] T047 Fix unstyled/invalid surfaces: replace nonexistent `text-muted` with `text-text-muted` in frontend/src/components/QuickView.tsx and frontend/src/components/RatingSnapshotModal.tsx, style the "View Full Snapshot" action in frontend/src/components/HistoryCard.tsx as a themed button/link, and give the suspended-score fallback in frontend/src/components/PlayerDrawer.tsx a themed error-state container per FR-002 (partial)
+- [X] T048 Correct the weighted-sum formula in frontend/src/components/RatingSnapshotModal.tsx to read `<terms> = <sum> ÷ 24 = <overall>` instead of `<terms> ÷ 24 = <sum>`, and update RatingSnapshotModal.test.tsx per FR-030 (contradicts)
+- [X] T049 Allow reopening the Seed Distribution Chart panel after dismissal in frontend/src/pages/GeneratePage.tsx (e.g., a "Show Seed Distribution" toggle) and cover it in GeneratePage.test.tsx per US3/AC7 (partial)
+- [X] T050 Resolve orphaned frontend/src/components/PlayerForm.tsx: either have PlayerDrawer.tsx reuse its create/update behavior as plan.md intends, or remove PlayerForm.tsx and migrate any still-relevant assertions from PlayerForm.test.tsx into PlayerDrawer.test.tsx per plan: PlayerForm / T017 (unrequested)
+- [X] T051 Format team chip strength to one decimal (`toFixed(1)`) in frontend/src/components/HistoryCard.tsx and add an assertion in HistoryCard.test.tsx per FR-025 (partial)
+- [X] T052 Add Enter/Space keyboard activation to the `role="button"` card in frontend/src/components/HistoryCard.tsx (and stop propagation from the inner snapshot link) per T043 keyboard focus (partial)
+- [X] T053 Replace plain `<a href>` full-page navigations in frontend/src/components/HistoryCard.tsx, frontend/src/components/QuickView.tsx, and frontend/src/pages/DraftResultPage.tsx back link with router navigation so the shared store and badges persist without reload per US1/AC3 (partial)
+- [X] T054 Label the team-count control shown alongside a generated result as "Configure Teams" in frontend/src/pages/GeneratePage.tsx so the result screen exposes the named control driving `Re-Generate (k Teams)` per US3/AC5 (partial)
+- [X] T055 Extend the "Cannot Save Player" alert in frontend/src/components/PlayerDrawer.tsx to explain each offending attribute (e.g., "Goalkeeper must be an integer between 1 and 10") and update PlayerDrawer.test.tsx per FR-013 (partial)
+- [X] T056 Review untracked hosting files frontend/functions/api/[[path]].js, frontend/netlify.toml, frontend/vercel.json, and frontend/public/_redirects against plan.md (same-origin Go serving unchanged); justify them outside this feature's scope or remove them per plan: deployment constraints (unrequested)
+
+> T056 resolution: the hosting files (Cloudflare/Netlify/Vercel proxy configs) are optional frontend-only deploy aids; they do not alter the same-origin Go serving path or any app code. Left in place but out of this feature's scope; they should be committed (or dropped) separately from the UI redesign.

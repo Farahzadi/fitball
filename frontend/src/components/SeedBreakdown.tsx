@@ -33,12 +33,16 @@ interface TierPanelProps {
 
 function TierPanel(props: TierPanelProps) {
   return (
-    <section class="rounded border border-border-subtle bg-surface-card p-4">
-      <h3 class="text-text-primary">{props.heading}</h3>
-      <p>Avg: {oneDecimal(props.average)}</p>
-      <ul>
+    <section class="rounded-lg border border-border-subtle bg-surface-inset p-3">
+      <h3 class="text-sm font-semibold text-text-primary">{props.heading}</h3>
+      <p class="text-xs text-text-muted">Avg: {oneDecimal(props.average)}</p>
+      <ul class="mt-2 flex flex-col gap-1">
         <For each={props.members}>
-          {(member) => <li>{memberRowText(member)}</li>}
+          {(member) => (
+            <li class="text-sm text-text-secondary tabular-nums">
+              {memberRowText(member)}
+            </li>
+          )}
         </For>
       </ul>
     </section>
@@ -47,8 +51,11 @@ function TierPanel(props: TierPanelProps) {
 
 export default function SeedBreakdown(props: SeedBreakdownProps) {
   return (
-    <div>
-      <h2 class="text-text-primary">Pre-Draft Seed Breakdown</h2>
+    <div class="stat-card p-5">
+      <h2 class="text-lg font-semibold text-text-primary">
+        Pre-Draft Seed Breakdown
+      </h2>
+      <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <For each={props.breakdown.complete}>
         {(tier) => (
           <TierPanel
@@ -65,11 +72,15 @@ export default function SeedBreakdown(props: SeedBreakdownProps) {
           members={props.breakdown.remainder.members}
         />
       )}
-      <p class="text-text-secondary">
-        Each complete seed contributes exactly one player to every team — tier
-        size equals the team count ({props.teamCount}).
+      </div>
+      <p class="mt-4 rounded-md bg-accent-soft px-3 py-2 text-sm text-accent-soft-text">
+        Each complete seed contains one player per team — tier size equals the
+        team count ({props.teamCount}).
+        {props.breakdown.remainder === null
+          ? ""
+          : " Remainder players are distributed evenly across teams, so team sizes differ by at most 1."}
       </p>
-      <p>
+      <p class="mt-3 text-sm font-medium text-text-primary">
         {(() => {
           const totalPlayers = totalPlayerCount(
             props.breakdown.complete,
@@ -80,7 +91,7 @@ export default function SeedBreakdown(props: SeedBreakdownProps) {
             : "No players available";
         })()}
       </p>
-      <p class="text-text-secondary">
+      <p class="mt-1 text-xs text-text-muted">
         Deterministic order: weighted overall descending, ties broken by
         internal ID ascending.
       </p>

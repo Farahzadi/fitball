@@ -61,6 +61,19 @@ body {
 }
 
 @media print {
+  :root {
+    --color-surface-base: #fff;
+    --color-surface-card: #fff;
+    --color-surface-inset: #f3f4f6;
+    --color-border-subtle: #d1d5db;
+    --color-border-strong: #9ca3af;
+    --color-text-primary: #000;
+    --color-text-secondary: #1f2937;
+    --color-text-muted: #4b5563;
+    --color-accent-soft: #e5e7eb;
+    --color-accent-soft-text: #111827;
+  }
+
   body {
     background: #fff;
     color: #000;
@@ -75,7 +88,13 @@ body {
   }
 
   .print-page-break {
+    break-before: page;
     page-break-before: always;
+  }
+
+  .print-page-break:first-child {
+    break-before: auto;
+    page-break-before: auto;
   }
 
   /* Print Historical Card: only the modal paints, the page behind it does not. */

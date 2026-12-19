@@ -7,14 +7,18 @@ import AppShell from "./AppShell";
 import * as storeMock from "../api/store";
 import type { DraftHistoryEntry, Player } from "../types";
 
-const routerState = vi.hoisted(() => ({ pathname: "/" }));
-
 vi.mock("@solidjs/router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@solidjs/router")>();
+  const [pathname, setPathname] = createSignal("/");
   return {
     ...actual,
-    useLocation: () => ({ pathname: routerState.pathname }),
+    useLocation: () => ({
+      get pathname() {
+        return pathname();
+      },
+    }),
     useNavigate: () => () => undefined,
+    setMockPathname: setPathname,
   };
 });
 
@@ -74,6 +78,15 @@ interface MockStoreShape {
     drafts?: DraftHistoryEntry[] | null;
   }) => void;
 }
+
+const routerMock = (await import("@solidjs/router")) as unknown as {
+  setMockPathname: (path: string) => void;
+};
+const routerState = {
+  set pathname(path: string) {
+    routerMock.setMockPathname(path);
+  },
+};
 
 const setStore = (storeMock as unknown as MockStoreShape).setStore;
 
@@ -195,6 +208,21 @@ describe("tab navigation", () => {
     renderShell();
     expect(link("/history")?.classList.contains("text-accent-mint")).toBe(true);
     expect(link("/")?.classList.contains("text-text-secondary")).toBe(true);
+  });
+});
+
+describe("tab navigation reactivity", () => {
+  it("moves the active underline when the route changes with the shell mounted", () => {
+    renderShell();
+    expect(link("/")?.classList.contains("border-accent-mint")).toBe(true);
+    routerState.pathname = "/generate";
+    flush();
+    expect(link("/generate")?.classList.contains("border-accent-mint")).toBe(true);
+    expect(link("/")?.classList.contains("border-accent-mint")).toBe(false);
+    routerState.pathname = "/drafts/abc";
+    flush();
+    expect(link("/history")?.classList.contains("border-accent-mint")).toBe(true);
+    expect(link("/generate")?.classList.contains("border-accent-mint")).toBe(false);
   });
 });
 

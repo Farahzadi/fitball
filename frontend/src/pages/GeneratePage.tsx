@@ -371,7 +371,7 @@ export default function GeneratePage() {
               for="generation-team-count"
               class="text-sm text-text-secondary"
             >
-              Number of Teams
+              {result() !== null ? "Configure Teams" : "Number of Teams"}
             </label>
             <Show
               when={
@@ -564,6 +564,15 @@ export default function GeneratePage() {
               draftSeedFor={(playerId) => seedLabels().get(playerId) ?? "Remainder"}
             />
 
+            <Show when={!seedChartVisible()}>
+              <button
+                type="button"
+                onClick={() => setSeedChartVisible(true)}
+                class="no-print w-fit rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary"
+              >
+                Show Seed Distribution
+              </button>
+            </Show>
             <Show when={seedChartVisible()}>
               <div class="stat-card no-print p-4">
                 <div class="flex items-center justify-between">

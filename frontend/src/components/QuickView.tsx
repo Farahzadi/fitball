@@ -1,4 +1,5 @@
 import { For, Show } from "solid-js";
+import Link from "./Link";
 import type {
   HistoryDraftPresentation,
   TeamColorToken,
@@ -41,7 +42,7 @@ export default function QuickView(props: QuickViewProps) {
         when={props.draft}
         keyed
         fallback={
-          <p class="text-sm text-muted">Select a draft to see details</p>
+          <p class="text-sm text-text-muted">Select a draft to see details</p>
         }
       >
         {(draft) => (
@@ -72,12 +73,12 @@ export default function QuickView(props: QuickViewProps) {
                 )}
               </For>
             </ul>
-            <a
+            <Link
               href={`/drafts/${draft.id}`}
               class="inline-flex items-center justify-center rounded-md bg-accent-soft px-3 py-2 text-sm font-medium text-accent-soft-text"
             >
               Open Full History Details
-            </a>
+            </Link>
           </>
         )}
       </Show>

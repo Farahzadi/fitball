@@ -148,7 +148,7 @@ export default function RatingSnapshotModal(props: RatingSnapshotModalProps) {
           >
             {props.title}
           </h2>
-          <p class="text-xs text-muted">
+          <p class="text-xs text-text-muted">
             Saved at {formatUtcDisplay(props.savedAt)}
           </p>
           <p class="text-sm text-text-secondary">
@@ -174,7 +174,8 @@ export default function RatingSnapshotModal(props: RatingSnapshotModalProps) {
             </For>
           </div>
           <p class="text-xs text-text-secondary">
-            {formulaParts()} ÷ {TOTAL_WEIGHT} = {weightedTotal()}
+            {formulaParts()} = {weightedTotal()} ÷ {TOTAL_WEIGHT} ={" "}
+            {props.snapshot.overall.toFixed(1)}
           </p>
           <p class="rounded-md bg-success-bg px-3 py-2 text-sm font-medium text-rating-good">
             Snapshot Preserved
@@ -183,7 +184,7 @@ export default function RatingSnapshotModal(props: RatingSnapshotModalProps) {
 
         <section aria-label="Current pool rating" class="flex flex-col gap-3">
           <Show when={currentState().status === "loading"}>
-            <p class="text-sm text-muted">Loading current pool rating…</p>
+            <p class="text-sm text-text-muted">Loading current pool rating…</p>
           </Show>
           <Show when={loadedCurrent()} keyed>
             {(player) => (

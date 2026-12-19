@@ -249,7 +249,9 @@ describe("PlayerDrawer create mode", () => {
 
       const alert = container?.querySelector('[role="alert"]');
       expect(alert?.textContent).toContain("Cannot Save Player");
-      expect(alert?.textContent).toContain("Speed");
+      expect(alert?.textContent).toContain(
+        "Speed must be an integer between 1 and 10",
+      );
       expect(submitButton().disabled).toBe(true);
     },
   );

@@ -43,7 +43,7 @@ const currentPlayer: Player = {
 };
 
 const formulaText =
-  "7×1 + 8×3 + 6×2 + 7×3 + 9×3 + 8×3 + 8×3 + 6×4 + 4×2 ÷ 24 = 171";
+  "7×1 + 8×3 + 6×2 + 7×3 + 9×3 + 8×3 + 8×3 + 6×4 + 4×2 = 171 ÷ 24 = 7.1";
 
 let dispose: (() => void) | undefined;
 let container: HTMLDivElement | undefined;

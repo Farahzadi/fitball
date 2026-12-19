@@ -1,4 +1,5 @@
 import { For } from "solid-js";
+import Link from "./Link";
 import type {
   HistoryDraftPresentation,
   TeamColorToken,
@@ -39,6 +40,13 @@ export default function HistoryCard(props: HistoryCardProps) {
       tabindex={0}
       class={cardClass(props.selected)}
       onClick={() => props.onSelect()}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          props.onSelect();
+        }
+      }}
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="text-base font-semibold text-text-primary">
@@ -62,14 +70,20 @@ export default function HistoryCard(props: HistoryCardProps) {
         <For each={props.draft.teams}>
           {(team) => (
             <span class={chipClass(team.colorToken)}>
-              {team.letter} {team.name} · {team.totalStrength} ·{" "}
+              {team.letter} {team.name} · {team.totalStrength.toFixed(1)} ·{" "}
               {team.playerCount}p
             </span>
           )}
         </For>
       </div>
       <div class="mt-3">
-        <a href={`/drafts/${props.draft.id}`}>View Full Snapshot</a>
+        <Link
+          href={`/drafts/${props.draft.id}`}
+          class="inline-flex items-center rounded-md bg-accent-soft px-3 py-1.5 text-sm font-medium text-accent-soft-text hover:bg-accent-mint hover:text-accent-on-mint"
+          onClick={(event) => event.stopPropagation()}
+        >
+          View Full Snapshot
+        </Link>
       </div>
     </div>
   );

@@ -19,6 +19,7 @@ import {
   downloadDraftCsv,
 } from "../presentation/export";
 import type { PlayerRowResolver } from "../presentation/export";
+import Link from "../components/Link";
 import {
   buildPlayerPresentations,
   ratingBandOf,
@@ -170,12 +171,12 @@ export default function DraftResultPage() {
 
   return (
     <section class="flex flex-col gap-6">
-      <a
+      <Link
         href="/history"
         class="no-print w-fit rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary"
       >
         ← Back to Draft History list
-      </a>
+      </Link>
 
       <Show when={loading()}>
         <p class="text-text-secondary">Loading saved draft…</p>

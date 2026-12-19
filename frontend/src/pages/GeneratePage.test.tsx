@@ -422,6 +422,25 @@ describe("GeneratePage generation", () => {
     expect(text()).toContain("Seed Tiers: 3 Complete + Remainder");
   });
 
+  it("labels the count control Configure Teams and lets the seed chart be reopened", async () => {
+    vi.mocked(generateDraft).mockResolvedValueOnce(makeResult(3));
+    renderPage();
+    await loaded();
+    clickButton("Generate Fair Seeded Teams");
+    await vi.waitFor(() => {
+      flush();
+      expect(text()).toContain("TEAM A — TITANS");
+    });
+    expect(text()).toContain("Configure Teams");
+    buttonByLabel("Dismiss seed distribution chart").dispatchEvent(
+      new Event("click", { bubbles: true }),
+    );
+    flush();
+    expect(text()).not.toContain("Seed Distribution Chart");
+    clickButton("Show Seed Distribution");
+    expect(text()).toContain("Seed Distribution Chart");
+  });
+
   it("prevents duplicate submission while generation is pending", async () => {
     let resolveGeneration: ((value: DraftResult) => void) | undefined;
     vi.mocked(generateDraft).mockImplementation(

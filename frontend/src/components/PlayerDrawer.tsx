@@ -88,10 +88,8 @@ export default function PlayerDrawer(props: PlayerDrawerProps) {
   const allAttributesValid = (): boolean =>
     ATTRIBUTE_META.every((meta) => !fieldInvalid(meta.key));
 
-  const invalidLabels = (): string =>
-    ATTRIBUTE_META.filter((meta) => fieldInvalid(meta.key))
-      .map((meta) => meta.label)
-      .join(", ");
+  const invalidAttributes = () =>
+    ATTRIBUTE_META.filter((meta) => fieldInvalid(meta.key));
 
   const nameError = (): string | null =>
     name().trim() === "" && nameTouched() ? NAME_ERROR_TEXT : null;
@@ -351,7 +349,11 @@ export default function PlayerDrawer(props: PlayerDrawerProps) {
             }}
           </For>
 
-          <Show when={score()} fallback={<p>{SUSPENDED_SCORE_TEXT}</p>}>
+          <Show when={score()} fallback={
+              <p class="rounded-lg border border-error-border bg-error-bg p-3 text-sm text-error-text">
+                {SUSPENDED_SCORE_TEXT}
+              </p>
+            }>
             {(current) => (
               <div class="flex flex-col gap-1 rounded-lg border border-border-subtle bg-surface-inset p-3">
                 <div class="flex items-center justify-between">
@@ -368,13 +370,21 @@ export default function PlayerDrawer(props: PlayerDrawerProps) {
             )}
           </Show>
 
-          <Show when={invalidLabels() !== ""}>
+          <Show when={invalidAttributes().length > 0}>
             <div
               role="alert"
               class="rounded-lg border border-error-border bg-error-bg p-3 text-error-text"
             >
               <p class="font-semibold">Cannot Save Player</p>
-              <p>{invalidLabels()}</p>
+              <ul class="mt-1 list-disc pl-5 text-sm">
+                <For each={invalidAttributes()}>
+                  {(meta) => (
+                    <li>
+                      {meta.label} must be an integer between 1 and 10
+                    </li>
+                  )}
+                </For>
+              </ul>
             </div>
           </Show>
 

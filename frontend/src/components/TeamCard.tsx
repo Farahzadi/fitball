@@ -58,7 +58,7 @@ export default function TeamCard(props: TeamCardProps) {
   return (
     <section
       class={[
-        "rounded-lg border border-t-4 bg-surface-card border-border-subtle print:break-inside-avoid",
+        "rounded-lg border border-t-4 bg-surface-card border-border-subtle print:break-inside-avoid print-page-break",
         "border-x-border-subtle border-b-border-subtle",
         BORDER_COLOR_CLASSES[props.team.colorToken],
       ].join(" ")}

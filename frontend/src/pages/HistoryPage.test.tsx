@@ -191,8 +191,9 @@ describe("HistoryPage", () => {
     // Simulate a store refresh with the same ids in a fresh array.
     setStore({ drafts: [{ ...newest }, { ...middle }, { ...oldest }] });
     flush();
-    expect(text()).toContain("11.0");
-    expect(text()).not.toContain("33.0");
+    const quickView = container?.querySelector("aside")?.textContent ?? "";
+    expect(quickView).toContain("11.0");
+    expect(quickView).not.toContain("33.0");
   });
 
   it("falls back to the newest entry when the selected draft disappears", () => {

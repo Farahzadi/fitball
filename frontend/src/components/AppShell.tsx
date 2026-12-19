@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from "@solidjs/router";
+import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import {
   draftBadgeLabel,
@@ -6,37 +6,7 @@ import {
   newestDraftDate,
   playerBadgeLabel,
 } from "../api/store";
-
-interface LinkProps {
-  href: string;
-  class?: string;
-  children: JSX.Element;
-}
-
-function A(props: LinkProps) {
-  const navigate = useNavigate();
-  return (
-    <a
-      href={props.href}
-      class={props.class}
-      onClick={(event) => {
-        if (
-          event.button !== 0 ||
-          event.metaKey ||
-          event.ctrlKey ||
-          event.shiftKey ||
-          event.altKey
-        ) {
-          return;
-        }
-        event.preventDefault();
-        navigate(props.href);
-      }}
-    >
-      {props.children}
-    </a>
-  );
-}
+import A from "./Link";
 
 function formatUtcDate(iso: string): string {
   const date = new Date(iso);
@@ -124,12 +94,12 @@ interface TabProps {
   label: string;
   icon: JSX.Element;
   badgeLabel: () => string;
-  active: boolean;
+  active: () => boolean;
 }
 
 function Tab(props: TabProps) {
   return (
-    <A href={props.href} class={tabClass(props.active)}>
+    <A href={props.href} class={tabClass(props.active())}>
       {props.icon}
       <span>{props.label}</span>
       <span class={badgeClass()}>{props.badgeLabel()}</span>
@@ -143,9 +113,9 @@ interface AppShellProps {
 
 export default function AppShell(props: AppShellProps) {
   const location = useLocation();
-  const playerPoolActive = location.pathname === "/";
-  const builderActive = location.pathname === "/generate";
-  const historyActive =
+  const playerPoolActive = () => location.pathname === "/";
+  const builderActive = () => location.pathname === "/generate";
+  const historyActive = () =>
     location.pathname === "/history" || location.pathname.startsWith("/drafts/");
 
   return (
