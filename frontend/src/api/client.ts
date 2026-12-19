@@ -4,7 +4,9 @@ import type {
   DraftHistoryEntry,
   DraftHistoryResponse,
   DraftResult,
-  GenerateDraftRequest,
+  DraftPreview,
+  PreviewDraftRequest,
+  SaveDraftRequest,
   Player,
   PlayerInput,
   PlayerListResponse,
@@ -217,8 +219,21 @@ export function updatePlayer(
   });
 }
 
-export function generateDraft(
-  input: GenerateDraftRequest = {},
+/** Generates a randomized, unsaved draft from the selected players. */
+export function previewDraft(
+  input: PreviewDraftRequest,
+  options: PlayerRequestOptions = {},
+): Promise<DraftPreview> {
+  return apiFetch<DraftPreview>("/drafts/preview", {
+    ...options,
+    method: "POST",
+    body: input,
+  });
+}
+
+/** Saves a previewed assignment exactly as shown. */
+export function saveDraft(
+  input: SaveDraftRequest,
   options: PlayerRequestOptions = {},
 ): Promise<DraftResult> {
   return apiFetch<DraftResult>("/drafts", {

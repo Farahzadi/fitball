@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"math/rand/v2"
 	"mime"
 	"net/http"
 	"strings"
@@ -16,6 +17,8 @@ type API struct {
 	store    playerStore
 	drafts   draftStore
 	settings settingsStore
+	newRNG   func() *rand.Rand
+	now      func() time.Time
 }
 
 func NewRouter(database *store.Postgres) http.Handler {
@@ -30,7 +33,7 @@ func newRouter(playerStore playerStore) http.Handler {
 	router.Use(middleware.Timeout(30 * time.Second))
 	router.Use(jsonRequestPolicy)
 
-	api := &API{store: playerStore}
+	api := &API{store: playerStore, newRNG: newDraftRNG, now: time.Now}
 	if drafts, ok := playerStore.(draftStore); ok {
 		api.drafts = drafts
 	}
@@ -72,8 +75,7 @@ func jsonRequestPolicy(next http.Handler) http.Handler {
 		if request.Body != nil {
 			request.Body = http.MaxBytesReader(w, request.Body, maxJSONBodyBytes)
 		}
-		// Draft generation explicitly permits an empty body without a media
-		// type. Every non-empty JSON body must declare application/json.
+		// Every non-empty JSON body must declare application/json.
 		if request.ContentLength != 0 {
 			mediaType, _, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
 			if err != nil || !strings.EqualFold(mediaType, "application/json") {
@@ -92,7 +94,8 @@ func (api *API) registerPlayerRoutes(router chi.Router) {
 }
 
 func (api *API) registerDraftRoutes(router chi.Router) {
-	router.Post("/", api.createDraft)
+	router.Post("/", api.saveDraft)
+	router.Post("/preview", api.previewDraft)
 	router.Get("/", api.listDrafts)
 	router.Get("/{draftId}", api.getDraft)
 }

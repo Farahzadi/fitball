@@ -6,16 +6,28 @@ import {
 } from "solid-js";
 import {
   ApiClientError,
-  generateDraft,
   getTeamCount,
+  previewDraft,
+  saveDraft,
   updateTeamCount,
 } from "../api/client";
+import {
+  clearSelection,
+  preview,
+  savedDraft,
+  selectAll,
+  selectedIds,
+  setPreview,
+  setSavedDraft,
+  togglePlayer,
+} from "../api/draftSession";
 import {
   drafts,
   players,
   refreshDraftsAndPlayers,
   refreshPlayers,
 } from "../api/store";
+import ParticipantList from "../components/ParticipantList";
 import SeedBreakdown from "../components/SeedBreakdown";
 import TeamList from "../components/TeamList";
 import {
@@ -23,12 +35,20 @@ import {
   buildDraftPresentations,
   buildSeedBreakdown,
   draftSeedLabels,
+  padTitleNumber,
+  previewAsDraftResult,
+  previewFilenameStemOf,
+  remainderTeamNumbers,
+  saveRequestOf,
   teamLetter,
 } from "../presentation/drafts";
 import { downloadDraftCsv } from "../presentation/export";
 import type { PlayerRowResolver } from "../presentation/export";
 import { buildPlayerPresentations } from "../presentation/players";
-import type { DraftResult } from "../types";
+import type { DraftPresentation } from "../types";
+
+const INSUFFICIENT_SELECTION =
+  "At least 2 players must be selected to generate teams.";
 
 function apiErrorText(
   caught: unknown,
@@ -44,16 +64,18 @@ function apiErrorText(
 }
 
 export default function GeneratePage() {
-  const [result, setResult] = createSignal<DraftResult | null>(null);
   const [error, setError] = createSignal<string | null>(null);
   const [notice, setNotice] = createSignal<string | null>(null);
   const [generating, setGenerating] = createSignal(false);
+  const [saving, setSaving] = createSignal(false);
   const [savingDefault, setSavingDefault] = createSignal(false);
   const [defaultCount, setDefaultCount] = createSignal<number | null>(null);
-  const [countInput, setCountInput] = createSignal("3");
+  // null until the organizer edits the count; until then the effective
+  // count follows the saved default, falling back to 2 when the default is
+  // outside 2..selected (the saved default itself is never changed).
+  const [countOverride, setCountOverride] = createSignal<string | null>(null);
   const [bannerVisible, setBannerVisible] = createSignal(true);
   const [seedChartVisible, setSeedChartVisible] = createSignal(true);
-  let countInitialized = false;
 
   createEffect(
     () => true,
@@ -77,22 +99,25 @@ export default function GeneratePage() {
     },
   );
 
-  // Initialize the local effective count once the saved default and pool are
-  // known: the saved default when in range, otherwise the pool-safe 2.
-  createEffect(
-    () => [defaultCount(), players()?.length ?? null] as const,
-    ([saved, poolSize]) => {
-      if (countInitialized || saved === null || poolSize === null) {
-        return;
-      }
-      countInitialized = true;
-      setCountInput(String(saved >= 2 && saved <= poolSize && poolSize >= 2 ? saved : 2));
-    },
-  );
-
   const pool = createMemo(() => players() ?? []);
-  const presentations = createMemo(() => buildPlayerPresentations(pool()));
-  const playerCount = createMemo(() => pool().length);
+  // Display IDs and roster order come from the whole pool.
+  const poolPresentations = createMemo(() => buildPlayerPresentations(pool()));
+  // Only selected players that are still in the pool count (FR-007/FR-010).
+  const presentations = createMemo(() => {
+    const selected = selectedIds();
+    return poolPresentations().filter((player) => selected.has(player.id));
+  });
+  const playerCount = createMemo(() => presentations().length);
+
+  const countInput = createMemo(() => {
+    const override = countOverride();
+    if (override !== null) {
+      return override;
+    }
+    const saved = defaultCount();
+    return String(saved !== null && saved >= 2 && saved <= playerCount() ? saved : 2);
+  });
+  const setCountInput = (value: string) => setCountOverride(value);
 
   const parsedCount = createMemo(() => {
     const raw = countInput().trim();
@@ -129,7 +154,7 @@ export default function GeneratePage() {
   });
 
   const displayIdFor = (playerId: string): string =>
-    presentations().find((presentation) => presentation.id === playerId)
+    poolPresentations().find((presentation) => presentation.id === playerId)
       ?.displayId ?? "";
 
   const atTeamMax = createMemo(() => {
@@ -142,41 +167,60 @@ export default function GeneratePage() {
     return count !== null && count <= 2;
   });
 
+  // The draft on screen: the saved result once saved, else the preview.
+  const shownDraft = createMemo(() => {
+    const saved = savedDraft();
+    if (saved !== null) {
+      return saved;
+    }
+    const current = preview();
+    return current === null ? null : previewAsDraftResult(current);
+  });
+
   const seedLabels = createMemo(() => {
-    const current = result();
+    const current = shownDraft();
     return current === null
       ? new Map<string, string>()
       : draftSeedLabels(current);
   });
 
-  const resultPresentation = createMemo(() => {
-    const current = result();
+  const resultPresentation = createMemo((): DraftPresentation | null => {
+    const current = preview();
     if (current === null) {
       return null;
+    }
+    const saved = savedDraft();
+    if (saved === null) {
+      const presentation = buildDraftPresentation(
+        previewAsDraftResult(current),
+        0,
+        false,
+        displayIdFor,
+      );
+      return {
+        ...presentation,
+        title: "Draft Preview — Not Saved",
+        filenameStem: previewFilenameStemOf(current.generatedAt),
+      };
     }
     const history = drafts();
     let titleNumber = 1;
     let isNewest = true;
     if (history !== null) {
       const found = buildDraftPresentations(history, displayIdFor).find(
-        (entry) => entry.id === current.id,
+        (entry) => entry.id === saved.id,
       );
       if (found) {
         titleNumber = found.titleNumber;
         isNewest = found.title.includes("Current Session");
       } else {
-        // Generated after the last successful history load (refresh failed):
+        // Saved after the last successful history load (refresh failed):
         // it is the newest entry, numbered after all known history.
         titleNumber = history.length + 1;
         isNewest = true;
       }
     }
-    return buildDraftPresentation(
-      current,
-      titleNumber,
-      isNewest,
-      displayIdFor,
-    );
+    return buildDraftPresentation(saved, titleNumber, isNewest, displayIdFor);
   });
 
   const exportRowFor: PlayerRowResolver = (_teamNumber, player) => ({
@@ -207,18 +251,13 @@ export default function GeneratePage() {
   });
 
   const remainderTeamText = createMemo(() => {
-    const presentation = resultPresentation();
-    if (presentation === null) {
+    const current = shownDraft();
+    if (current === null) {
       return "";
     }
-    const r = resultPlayerTotal() % presentation.teamCount;
-    if (r === 0) {
-      return "";
-    }
-    const letters = Array.from({ length: r }, (_, index) =>
-      teamLetter(index + 1),
-    );
-    return letters.map((letter) => `Team ${letter}`).join(", ");
+    return remainderTeamNumbers(current)
+      .map((number) => `Team ${teamLetter(number)}`)
+      .join(", ");
   });
 
   const validateCount = (insufficientMessage: string): number | null => {
@@ -242,29 +281,20 @@ export default function GeneratePage() {
     }
     setError(null);
     setNotice(null);
-    const count = validateCount(
-      "At least 2 players are required to generate teams.",
-    );
+    const count = validateCount(INSUFFICIENT_SELECTION);
     if (count === null) {
       return;
     }
     setGenerating(true);
     try {
-      // Omitting teamCount when it matches the in-range saved default
-      // exercises the server fallback; any other count is generation-only.
-      const generated = await generateDraft(
-        count === defaultCount() && savedDefaultInRange()
-          ? {}
-          : { teamCount: count },
-      );
-      setResult(generated);
+      const generated = await previewDraft({
+        playerIds: presentations().map((player) => player.id),
+        teamCount: count,
+      });
+      // Replaces (and so discards) any earlier preview; nothing is saved.
+      setPreview(generated);
       setBannerVisible(true);
       setSeedChartVisible(true);
-      try {
-        await refreshDraftsAndPlayers();
-      } catch {
-        // The saved result stays visible even if the history refresh fails.
-      }
     } catch (caught) {
       setError(
         apiErrorText(
@@ -278,15 +308,53 @@ export default function GeneratePage() {
     }
   };
 
+  const save = async () => {
+    const current = preview();
+    if (current === null || saving() || savedDraft() !== null) {
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setSaving(true);
+    try {
+      const saved = await saveDraft(saveRequestOf(current));
+      // Only mark saved if the same preview is still showing.
+      if (preview() === current) {
+        setSavedDraft(saved);
+        setBannerVisible(true);
+      }
+      try {
+        await refreshDraftsAndPlayers();
+      } catch {
+        // The saved result stays visible even if the history refresh fails.
+      }
+    } catch (caught) {
+      setError(
+        caught instanceof ApiClientError
+          ? (caught.globalMessage ?? caught.message)
+          : "Unable to save the draft. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const saveDefault = async () => {
     if (savingDefault()) {
       return;
     }
     setError(null);
     setNotice(null);
-    const count = validateCount(
-      "At least 2 players are required to configure team count.",
-    );
+    const poolSize = pool().length;
+    const count = parsedCount();
+    if (poolSize < 2) {
+      setError("At least 2 players are required to configure team count.");
+      return;
+    }
+    if (count === null || count < 2 || count > poolSize) {
+      setError(`teamCount must be an integer between 2 and ${poolSize}.`);
+      return;
+    }
     if (count === null) {
       return;
     }
@@ -343,11 +411,14 @@ export default function GeneratePage() {
     if (generating()) {
       return "Generating…";
     }
-    if (result() !== null) {
-      const count = validCount() ?? parsedCount();
-      return `Re-Generate (${count ?? countInput()} Teams)`;
+    return preview() !== null ? "Generate again" : "Generate Teams";
+  };
+
+  const saveLabel = () => {
+    if (savedDraft() !== null) {
+      return "Saved ✓";
     }
-    return "Generate Fair Seeded Teams";
+    return saving() ? "Saving…" : "Save draft";
   };
 
   return (
@@ -371,7 +442,7 @@ export default function GeneratePage() {
               for="generation-team-count"
               class="text-sm text-text-secondary"
             >
-              {result() !== null ? "Configure Teams" : "Number of Teams"}
+              {preview() !== null ? "Configure Teams" : "Number of Teams"}
             </label>
             <Show
               when={
@@ -424,35 +495,38 @@ export default function GeneratePage() {
               Default: {defaultCount()} (Unavailable)
             </p>
             <p class="mt-1 text-xs text-text-muted">
-              The saved default is outside the current pool range, so a
-              pool-safe team count is used locally.
+              The saved default is outside the range for the selected
+              players, so a safe team count is used locally.
             </p>
           </Show>
           <Show when={savedDefaultInRange()}>
             <p class="mt-2 text-xs text-text-muted">
               Default is {defaultCount()} teams. Range: 2 to {playerCount()}{" "}
-              (current players).
+              (selected players).
             </p>
           </Show>
           <Show when={playerCount() >= 2 && defaultCount() === null}>
             <p class="mt-2 text-xs text-text-muted">
-              Range: 2 to {playerCount()} (current players).
+              Range: 2 to {playerCount()} (selected players).
             </p>
           </Show>
 
-          <h3 class="mt-5 text-sm font-semibold text-text-primary">
-            Available Players for Draft
-          </h3>
-          <p class="mt-1 text-sm text-text-secondary">
-            ✓ {playerCount()} / {playerCount()} Players Selected
-          </p>
+          <ParticipantList
+            players={poolPresentations()}
+            selected={selectedIds()}
+            onToggle={togglePlayer}
+            onSelectAll={() => selectAll(pool().map((player) => player.id))}
+            onClear={clearSelection}
+          />
 
           <h3 class="mt-5 text-sm font-semibold text-text-primary">
-            Deterministic Seeding Method
+            Randomized Seeding
           </h3>
           <p class="mt-1 text-sm text-text-secondary">
-            Sorted by weighted overall descending. Tie-break: unique internal
-            ID ascending.
+            Players are ranked by weighted overall into seeds. Within each
+            seed, players are assigned to teams at random, and each
+            generation gives a new result. Teams are kept within 1.0 point
+            of each other when possible.
           </p>
 
           <button
@@ -481,7 +555,7 @@ export default function GeneratePage() {
           </button>
         </div>
 
-        <Show when={result() === null && breakdown()}>
+        <Show when={preview() === null && breakdown()}>
           {(current) => (
             <SeedBreakdown breakdown={current()} teamCount={validCount()!} />
           )}
@@ -490,7 +564,7 @@ export default function GeneratePage() {
 
       <Show when={playerCount() < 2}>
         <p role="status" class="text-sm text-warning-text">
-          At least 2 players are required to generate teams.
+          {INSUFFICIENT_SELECTION}
         </p>
       </Show>
 
@@ -502,12 +576,27 @@ export default function GeneratePage() {
                 role="status"
                 class="no-print flex items-center justify-between gap-3 rounded-lg bg-success-bg px-4 py-3 text-sm text-text-primary"
               >
-                <p>
-                  Fair Seeded Teams Generated • Saved to History (
-                  {presentation().createdDisplay}) • {resultPlayerTotal()}{" "}
-                  players divided into {presentation().teamCount} teams (
-                  {presentation().sizeDistribution}).
-                </p>
+                <Show
+                  when={savedDraft() !== null}
+                  fallback={
+                    <p>
+                      Randomized Teams Generated • Preview — not saved •{" "}
+                      {resultPlayerTotal()} players divided into{" "}
+                      {presentation().teamCount} teams (
+                      {presentation().sizeDistribution}). Save the draft to
+                      add it to history.
+                    </p>
+                  }
+                >
+                  <p>
+                    Draft Saved • Saved to History (
+                    {presentation().createdDisplay}) • Draft #
+                    {padTitleNumber(presentation().titleNumber)} •{" "}
+                    {resultPlayerTotal()} players divided into{" "}
+                    {presentation().teamCount} teams (
+                    {presentation().sizeDistribution}).
+                  </p>
+                </Show>
                 <button
                   type="button"
                   aria-label="Dismiss"
@@ -529,6 +618,16 @@ export default function GeneratePage() {
               <span class="pill">
                 Seed Tiers: {presentation().seedTierSummary}
               </span>
+              <Show when={preview()}>
+                {(current) => (
+                  <span class="pill">
+                    Balance Gap: {current().balanceGap.toFixed(1)}
+                    {current().balanceWithinLimit
+                      ? " (within 1.0)"
+                      : " (1.0 target not reachable for this selection)"}
+                  </span>
+                )}
+              </Show>
               <span class="pill">
                 Max Strength Variance:{" "}
                 {presentation().variance.toFixed(1)} (min{" "}
@@ -539,6 +638,14 @@ export default function GeneratePage() {
                   : ""}
               </span>
               <div class="no-print ml-auto flex gap-2">
+                <button
+                  type="button"
+                  disabled={saving() || savedDraft() !== null}
+                  onClick={() => void save()}
+                  class="rounded-lg bg-accent-mint px-3 py-1.5 text-sm font-semibold text-accent-on-mint disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {saveLabel()}
+                </button>
                 <button
                   type="button"
                   onClick={exportDraft}
@@ -594,8 +701,9 @@ export default function GeneratePage() {
                   {hasRemainder()
                     ? ` Remainder distributed to ${remainderTeamText()}.`
                     : ""}{" "}
-                  Team sizes differ by at most 1. Deterministic tie-break:
-                  weighted overall descending, internal ID ascending.
+                  Team sizes differ by at most 1. Players are assigned to
+                  teams at random within each seed; tied scores are ordered
+                  at random.
                 </p>
               </div>
             </Show>
@@ -603,7 +711,7 @@ export default function GeneratePage() {
         )}
       </Show>
 
-      <Show when={result() === null}>
+      <Show when={preview() === null}>
         <div class="no-print flex gap-2">
           <button
             type="button"

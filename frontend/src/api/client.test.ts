@@ -3,7 +3,8 @@ import {
   apiFetch,
   ApiClientError,
   createPlayer,
-  generateDraft,
+  previewDraft,
+  saveDraft,
   getDraftResult,
   getTeamCount,
   listDraftHistory,
@@ -13,6 +14,7 @@ import {
 } from "./client";
 import type {
   DraftHistoryEntry,
+  DraftPreview,
   DraftResult,
   Player,
   PlayerInput,
@@ -313,15 +315,40 @@ describe("draft client methods", () => {
     }],
   };
 
-  it("sends empty default and explicit generation-only override bodies", async () => {
+  it("previews selected players without saving and saves the previewed teams", async () => {
+    const preview: DraftPreview = {
+      teamCount: 3,
+      generatedAt: "2026-12-19T18:02:11.402Z",
+      balanceGap: 0.6,
+      balanceWithinLimit: true,
+      teams: [{ number: 1, totalStrength: 6.5, players: [{ ...snapshot, seed: 1 }] }],
+    };
     const fetchMock = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(jsonResponse(201, draft))
-      .mockResolvedValueOnce(jsonResponse(201, { ...draft, teamCount: 4 }));
+      .mockResolvedValueOnce(jsonResponse(200, preview))
+      .mockResolvedValueOnce(jsonResponse(201, draft));
     vi.stubGlobal("fetch", fetchMock);
-    await expect(generateDraft()).resolves.toEqual(draft);
-    await expect(generateDraft({ teamCount: 4 })).resolves.toMatchObject({ teamCount: 4 });
-    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe("{}");
-    expect(fetchMock.mock.calls[1]?.[1]?.body).toBe('{"teamCount":4}');
+    await expect(previewDraft({ playerIds: ["a", "b"], teamCount: 3 })).resolves.toEqual(preview);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/v1/drafts/preview");
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe("POST");
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe('{"playerIds":["a","b"],"teamCount":3}');
+    const request = {
+      teamCount: 3,
+      teams: [{ number: 1, players: [{ playerId: snapshot.playerId, seed: 1, attributes: snapshot.attributes }] }],
+    };
+    await expect(saveDraft(request)).resolves.toEqual(draft);
+    expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/v1/drafts");
+    expect(fetchMock.mock.calls[1]?.[1]?.body).toBe(JSON.stringify(request));
+  });
+
+  it("maps a stale preview conflict on save", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(409, { error: {
+      code: "STALE_PREVIEW",
+      message: "Player ratings changed since this preview was generated. Generate again to get an up-to-date draft.",
+    } })));
+    await expect(saveDraft({ teamCount: 2, teams: [] })).rejects.toMatchObject({
+      status: 409,
+      code: "STALE_PREVIEW",
+    });
   });
 
   it("decodes history and full snapshot detail without current-player data", async () => {
@@ -359,13 +386,13 @@ describe("draft client methods", () => {
       message: "teamCount must be an integer between 2 and 9; received 10.",
     },
     {
-      body: { code: "INSUFFICIENT_PLAYERS", message: "At least 2 players are required to generate teams." },
+      body: { code: "INSUFFICIENT_PLAYERS", message: "At least 2 players must be selected to generate teams." },
       code: "INSUFFICIENT_PLAYERS",
-      message: "At least 2 players are required to generate teams.",
+      message: "At least 2 players must be selected to generate teams.",
     },
   ])("maps $code generation errors", async ({ body, code, message }) => {
     vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(400, { error: body })));
-    const error = await generateDraft({ teamCount: 10 }).catch((caught) => caught);
+    const error: unknown = await previewDraft({ playerIds: [], teamCount: 10 }).catch((caught: unknown) => caught);
     expect(error).toMatchObject({ status: 400, code, message });
   });
 });
@@ -402,15 +429,15 @@ describe("settings client methods", () => {
   });
 
   it("keeps settings updates separate from draft overrides", async () => {
-    const result = { id: "draft", createdAt: "2026-12-14T12:34:56.123Z", teamCount: 4, teams: [] };
+    const result = { teamCount: 4, generatedAt: "2026-12-14T12:34:56.123Z", balanceGap: 0, balanceWithinLimit: true, teams: [] };
     const fetchMock = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(jsonResponse(200, { teamCount: 3 }))
-      .mockResolvedValueOnce(jsonResponse(201, result));
+      .mockResolvedValueOnce(jsonResponse(200, result));
     vi.stubGlobal("fetch", fetchMock);
     await updateTeamCount(3);
-    await generateDraft({ teamCount: 4 });
+    await previewDraft({ playerIds: ["a", "b"], teamCount: 4 });
     expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/v1/settings/team-count");
-    expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/v1/drafts");
-    expect(fetchMock.mock.calls[1]?.[1]?.body).toBe('{"teamCount":4}');
+    expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/v1/drafts/preview");
+    expect(fetchMock.mock.calls[1]?.[1]?.body).toBe('{"playerIds":["a","b"],"teamCount":4}');
   });
 });

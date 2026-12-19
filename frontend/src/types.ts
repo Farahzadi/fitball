@@ -22,17 +22,25 @@ export interface Player {
   overall: number;
 }
 
+/**
+ * Seed a drafted player came from: 1..q for complete seeds, 0 for the
+ * remainder, null (or absent) for drafts saved before seeds were stored.
+ */
+export type DraftSeed = number | null;
+
 export interface SnapshotPlayer {
   playerId: string;
   name: string;
   attributes: Attributes;
   overall: number;
+  seed?: DraftSeed;
 }
 
 export interface HistoryPlayer {
   playerId: string;
   name: string;
   overall: number;
+  seed?: DraftSeed;
 }
 
 export interface Team<TPlayer = SnapshotPlayer> {
@@ -56,8 +64,36 @@ export interface DraftHistoryEntry {
   teams: Team<HistoryPlayer>[];
 }
 
-export interface GenerateDraftRequest {
+export interface PreviewTeam {
+  number: number;
+  totalStrength: number;
+  players: SnapshotPlayer[];
+}
+
+/** An unsaved, randomized draft (POST /drafts/preview). */
+export interface DraftPreview {
+  teamCount: number;
+  generatedAt: string;
+  balanceGap: number;
+  balanceWithinLimit: boolean;
+  teams: PreviewTeam[];
+}
+
+export interface PreviewDraftRequest {
+  playerIds: string[];
   teamCount?: number;
+}
+
+export interface SaveDraftPlayer {
+  playerId: string;
+  seed: number;
+  attributes: Attributes;
+}
+
+/** A previewed assignment submitted for saving (POST /drafts). */
+export interface SaveDraftRequest {
+  teamCount: number;
+  teams: { number: number; players: SaveDraftPlayer[] }[];
 }
 
 export interface TeamCountResponse {

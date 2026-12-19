@@ -92,8 +92,8 @@ export default function SeedBreakdown(props: SeedBreakdownProps) {
         })()}
       </p>
       <p class="mt-1 text-xs text-text-muted">
-        Deterministic order: weighted overall descending, ties broken by
-        internal ID ascending.
+        Ordered by weighted overall descending. Tied players are ordered at
+        random when teams are generated, so they may land in either seed.
       </p>
     </div>
   );
