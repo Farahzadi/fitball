@@ -37,7 +37,7 @@ export default function QuickView(props: QuickViewProps) {
   };
 
   return (
-    <aside class="no-print flex flex-col gap-4 rounded-lg border border-border-subtle bg-surface-card p-5">
+    <aside class="no-print flex min-w-0 flex-col gap-4 rounded-lg border border-border-subtle bg-surface-card p-4 md:p-5">
       <Show
         when={props.draft}
         keyed

@@ -86,7 +86,7 @@ export default function ParticipantList(props: ParticipantListProps) {
           <For each={visible()}>
             {(player) => (
               <li class="border-b border-border-subtle last:border-b-0">
-                <label class="flex cursor-pointer items-center gap-3 px-3 py-1.5 text-sm hover:bg-surface-inset">
+                <label class="flex cursor-pointer items-center gap-3 px-3 py-1.5 text-sm hover:bg-surface-inset pointer-coarse:min-h-11">
                   <input
                     type="checkbox"
                     data-player-id={player.id}
@@ -94,7 +94,7 @@ export default function ParticipantList(props: ParticipantListProps) {
                     onChange={() => props.onToggle(player.id)}
                     class="accent-accent-mint"
                   />
-                  <span class="min-w-0 flex-1 truncate text-text-primary">
+                  <span class="min-w-0 flex-1 truncate text-text-primary" title={player.name}>
                     {player.name}
                   </span>
                   <span class="text-xs text-text-muted">{player.displayId}</span>

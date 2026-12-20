@@ -14,6 +14,7 @@ import {
   refreshDrafts,
   refreshPlayers,
 } from "../api/store";
+import BottomSheet from "../components/BottomSheet";
 import HistoryCard from "../components/HistoryCard";
 import QuickView from "../components/QuickView";
 import {
@@ -26,6 +27,7 @@ import {
 } from "../presentation/export";
 import { draftSeedLabels } from "../presentation/drafts";
 import { buildPlayerPresentations } from "../presentation/players";
+import { useMediaQuery } from "../lib/media";
 import type { DraftResult } from "../types";
 
 export default function HistoryPage() {
@@ -34,6 +36,18 @@ export default function HistoryPage() {
   const [copyStatus, setCopyStatus] = createSignal<string | null>(null);
   const [copyFallback, setCopyFallback] = createSignal<string | null>(null);
   const [copyPending, setCopyPending] = createSignal(false);
+  const [sheetOpen, setSheetOpen] = createSignal(false);
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
+
+  // The inline panel replaces the sheet once the viewport is wide enough.
+  createEffect(
+    () => isDesktop(),
+    (desktop) => {
+      if (desktop) {
+        setSheetOpen(false);
+      }
+    },
+  );
 
   createEffect(
     () => true,
@@ -184,6 +198,59 @@ export default function HistoryPage() {
     }
   };
 
+  const QuickViewActions = () => (
+    <>
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={selectedDraft() === null || copyPending()}
+          onClick={() => void exportSelected()}
+          class="rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary disabled:opacity-50"
+        >
+          Export CSV
+        </button>
+        <button
+          type="button"
+          disabled={selectedDraft() === null || copyPending()}
+          onClick={() => void copySelected()}
+          class="rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary disabled:opacity-50"
+        >
+          {copyPending() ? "Copying…" : "Copy CSV"}
+        </button>
+      </div>
+      <Show when={copyStatus()}>
+        {(message) => (
+          <p role="status" class="text-sm text-rating-good">
+            {message()}
+          </p>
+        )}
+      </Show>
+      <Show when={exportError()}>
+        {(message) => (
+          <p role="alert" class="text-sm text-error-text">
+            {message()}
+          </p>
+        )}
+      </Show>
+      <Show when={copyFallback()}>
+        {(csv) => (
+          <div class="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface-card p-3">
+            <p class="text-sm text-text-secondary">
+              Select CSV Text and copy it manually:
+            </p>
+            <textarea
+              readonly
+              aria-label="CSV text"
+              value={csv()}
+              rows={6}
+              class="w-full rounded border border-border-subtle bg-surface-inset px-2 py-1 text-xs text-text-primary"
+            />
+          </div>
+        )}
+      </Show>
+    </>
+  );
+
   const playerPoolLabel = () => {
     const pool = players();
     return pool === null ? "—" : `${pool.length} Players`;
@@ -193,28 +260,28 @@ export default function HistoryPage() {
     <section class="flex flex-col gap-6">
       <h1 class="text-2xl font-semibold text-text-primary">Draft History</h1>
 
-      <div class="stat-card grid grid-cols-2 gap-4 p-5 lg:grid-cols-4">
+      <div class="stat-card grid grid-cols-2 gap-4 p-4 md:p-5 lg:grid-cols-4">
         <div>
           <p class="text-sm text-text-secondary">Total Drafts Saved</p>
-          <p class="mt-1 text-xl font-semibold text-text-primary">
+          <p class="mt-1 text-lg font-semibold md:text-xl text-text-primary">
             {drafts()?.length ?? 0}
           </p>
         </div>
         <div>
           <p class="text-sm text-text-secondary">Last Generated</p>
-          <p class="mt-1 text-xl font-semibold text-text-primary">
+          <p class="mt-1 text-lg font-semibold md:text-xl text-text-primary">
             {presentations()[0]?.createdDisplay ?? "—"}
           </p>
         </div>
         <div>
           <p class="text-sm text-text-secondary">Active Player Pool</p>
-          <p class="mt-1 text-xl font-semibold text-text-primary">
+          <p class="mt-1 text-lg font-semibold md:text-xl text-text-primary">
             {playerPoolLabel()}
           </p>
         </div>
         <div>
           <p class="text-sm text-text-secondary">Storage Snapshot Mode</p>
-          <p class="mt-1 text-xl font-semibold text-text-primary">
+          <p class="mt-1 text-lg font-semibold md:text-xl text-text-primary">
             Immutable Snapshots Active
           </p>
         </div>
@@ -272,69 +339,37 @@ export default function HistoryPage() {
             </div>
           }
         >
-          <div class="flex flex-wrap items-start gap-6">
+          <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
             <div class="flex min-w-0 flex-1 flex-col gap-4">
               <For each={presentations()}>
                 {(draft) => (
                   <HistoryCard
                     draft={draft}
                     selected={selectedId() === draft.id}
-                    onSelect={() => setSelectedId(draft.id)}
+                    onSelect={() => {
+                      setSelectedId(draft.id);
+                      if (!isDesktop()) {
+                        setSheetOpen(true);
+                      }
+                    }}
                   />
                 )}
               </For>
             </div>
-            <div class="flex w-96 max-w-full shrink-0 flex-col gap-3">
-              <QuickView draft={selectedDraft()} />
-              <div class="flex gap-2">
-                <button
-                  type="button"
-                  disabled={selectedDraft() === null || copyPending()}
-                  onClick={() => void exportSelected()}
-                  class="rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary disabled:opacity-50"
-                >
-                  Export CSV
-                </button>
-                <button
-                  type="button"
-                  disabled={selectedDraft() === null || copyPending()}
-                  onClick={() => void copySelected()}
-                  class="rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary disabled:opacity-50"
-                >
-                  {copyPending() ? "Copying…" : "Copy CSV"}
-                </button>
+            <Show when={isDesktop()}>
+              <div class="flex w-96 max-w-full shrink-0 flex-col gap-3">
+                <QuickView draft={selectedDraft()} />
+                <QuickViewActions />
               </div>
-              <Show when={copyStatus()}>
-                {(message) => (
-                  <p role="status" class="text-sm text-rating-good">
-                    {message()}
-                  </p>
-                )}
-              </Show>
-              <Show when={exportError()}>
-                {(message) => (
-                  <p role="alert" class="text-sm text-error-text">
-                    {message()}
-                  </p>
-                )}
-              </Show>
-              <Show when={copyFallback()}>
-                {(csv) => (
-                  <div class="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface-card p-3">
-                    <p class="text-sm text-text-secondary">
-                      Select CSV Text and copy it manually:
-                    </p>
-                    <textarea
-                      readonly
-                      aria-label="CSV text"
-                      value={csv()}
-                      rows={6}
-                      class="w-full rounded border border-border-subtle bg-surface-inset px-2 py-1 text-xs text-text-primary"
-                    />
-                  </div>
-                )}
-              </Show>
-            </div>
+            </Show>
+            <BottomSheet
+              open={!isDesktop() && sheetOpen()}
+              onClose={() => setSheetOpen(false)}
+              label="Draft quick view"
+            >
+              <QuickView draft={selectedDraft()} />
+              <QuickViewActions />
+            </BottomSheet>
           </div>
         </Show>
       </Show>

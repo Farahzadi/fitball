@@ -21,7 +21,7 @@ export interface TeamListProps {
  */
 export default function TeamList(props: TeamListProps) {
   return (
-    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div class="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
       <For each={props.teams}>
         {(team) => (
           <TeamCard

@@ -139,7 +139,7 @@ export default function RatingSnapshotModal(props: RatingSnapshotModalProps) {
         aria-modal="true"
         aria-labelledby="rating-snapshot-modal-title"
         onKeyDown={handlePanelKeydown}
-        class="flex w-full max-w-2xl flex-col gap-5 rounded-xl border border-border-subtle bg-surface-card p-6 shadow-xl"
+        class="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col gap-5 overflow-y-auto rounded-xl border border-border-subtle bg-surface-card p-4 shadow-xl sm:p-6 print:max-h-none print:overflow-visible print:p-6"
       >
         <header class="flex flex-col gap-1">
           <h2
@@ -160,7 +160,7 @@ export default function RatingSnapshotModal(props: RatingSnapshotModalProps) {
           <h3 class="text-base font-semibold text-text-primary">
             Frozen Overall: {props.snapshot.overall.toFixed(1)}
           </h3>
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 print:grid-cols-3">
             <For each={ATTRIBUTE_META}>
               {(meta) => (
                 <div class="flex flex-col gap-1 rounded-md border border-border-subtle bg-surface-inset p-2">
@@ -214,7 +214,7 @@ export default function RatingSnapshotModal(props: RatingSnapshotModalProps) {
           current rating.
         </p>
 
-        <footer class="no-print flex justify-end gap-3">
+        <footer class="no-print sticky bottom-0 -mb-4 flex justify-end gap-3 bg-surface-card py-2 sm:-mb-6">
           <button
             ref={closeButtonRef}
             type="button"

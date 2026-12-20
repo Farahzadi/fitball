@@ -78,19 +78,19 @@ export default function PlayersPage() {
       <div class="stat-card grid grid-cols-2 gap-4 p-5 lg:grid-cols-4">
         <div>
           <p class="text-sm text-text-secondary">Total Players</p>
-          <p class="mt-1 text-xl font-semibold text-text-primary">
+          <p class="mt-1 text-lg font-semibold md:text-xl text-text-primary">
             {statistics().totalPlayers}
           </p>
         </div>
         <div>
           <p class="text-sm text-text-secondary">Average Rating</p>
-          <p class="mt-1 text-xl font-semibold text-text-primary">
+          <p class="mt-1 text-lg font-semibold md:text-xl text-text-primary">
             {statistics().averageRating.toFixed(1)} / 10.0
           </p>
         </div>
         <div>
           <p class="text-sm text-text-secondary">Top Seed Base</p>
-          <p class="mt-1 text-xl font-semibold text-text-primary">
+          <p class="mt-1 text-lg font-semibold md:text-xl text-text-primary">
             {statistics().topSeedBase}{" "}
             {statistics().topSeedBase === 1 ? "Player" : "Players"} (Score ≥
             8.2)
@@ -98,14 +98,23 @@ export default function PlayersPage() {
         </div>
         <div>
           <p class="text-sm text-text-secondary">Attribute Weighting</p>
-          <p class="mt-1 text-xl font-semibold text-text-primary">
+          <p class="mt-1 text-lg font-semibold md:text-xl text-text-primary">
             {statistics().attributeWeighting}
           </p>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-start gap-6">
-        <div class="stat-card min-w-0 flex-1 p-5">
+      <div class="flex flex-col gap-6 lg:grid lg:grid-cols-[1fr_16rem] lg:grid-rows-[auto_1fr] lg:items-start">
+        <div class="lg:col-start-2 lg:row-start-1 lg:flex lg:justify-end">
+          <button
+            type="button"
+            onClick={() => setDrawer({ mode: "create" })}
+            class="w-full rounded-lg bg-accent-mint px-4 py-2 font-medium text-accent-on-mint lg:w-auto"
+          >
+            + Create Player
+          </button>
+        </div>
+        <div class="stat-card min-w-0 p-4 md:p-5 lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <h2 class="text-lg font-semibold text-text-primary">Player Roster</h2>
 
           <div class="mt-3 flex flex-wrap items-center gap-3">
@@ -115,9 +124,9 @@ export default function PlayersPage() {
               aria-label="Search players"
               value={search()}
               onInput={(event) => setSearch(event.currentTarget.value)}
-              class="w-64 rounded-lg border border-border-subtle bg-surface-inset px-3 py-2 text-text-primary placeholder:text-text-muted focus:border-accent-mint focus:outline-none"
+              class="w-full rounded-lg border border-border-subtle bg-surface-inset px-3 py-2 sm:w-64 text-text-primary placeholder:text-text-muted focus:border-accent-mint focus:outline-none"
             />
-            <div class="ml-auto flex flex-wrap gap-3">
+            <div class="flex w-full flex-wrap gap-3 sm:ml-auto sm:w-auto">
               <select
                 aria-label="Filter by seed"
                 value={seedFilter()}
@@ -155,11 +164,11 @@ export default function PlayersPage() {
               }
             >
               <div class="mt-4 overflow-x-auto">
-                <table class="w-full border-collapse">
+                <table class="w-full border-separate border-spacing-0">
                   <thead>
                     <tr>
                       <th class="table-cell">ID #</th>
-                      <th class="table-cell">Player Name</th>
+                      <th class="table-cell sticky left-0 z-10 bg-surface-card shadow-[1px_0_0_var(--color-border-subtle)]">Player Name</th>
                       <th class="table-cell">Score</th>
                       <th class="table-cell">Seed</th>
                       <For each={ATTRIBUTE_META}>
@@ -175,8 +184,13 @@ export default function PlayersPage() {
                           <td class="table-cell whitespace-nowrap text-text-primary">
                             {presentation.displayId}
                           </td>
-                          <td class="table-cell whitespace-nowrap text-text-primary">
-                            {presentation.name}
+                          <td class="table-cell whitespace-nowrap text-text-primary sticky left-0 z-10 bg-surface-card shadow-[1px_0_0_var(--color-border-subtle)]">
+                            <span
+                              class="block max-w-[9rem] truncate md:max-w-none"
+                              title={presentation.name}
+                            >
+                              {presentation.name}
+                            </span>
                           </td>
                           <td class="table-cell text-text-primary tabular-nums">
                             {presentation.overall.toFixed(1)}
@@ -221,15 +235,7 @@ export default function PlayersPage() {
           </Show>
         </div>
 
-        <div class="flex w-64 shrink-0 flex-col gap-4">
-          <button
-            type="button"
-            onClick={() => setDrawer({ mode: "create" })}
-            class="self-end rounded-lg bg-accent-mint px-4 py-2 font-medium text-accent-on-mint"
-          >
-            + Create Player
-          </button>
-          <aside class="stat-card p-5">
+        <aside class="stat-card w-full p-5 lg:col-start-2 lg:row-start-2 lg:w-64">
             <h3 class="font-semibold text-text-primary">
               Attribute Weights Reference
             </h3>
@@ -247,8 +253,7 @@ export default function PlayersPage() {
                 <dd class="text-text-primary">= 24</dd>
               </div>
             </dl>
-          </aside>
-        </div>
+        </aside>
       </div>
 
       <Show when={drawer()} keyed>

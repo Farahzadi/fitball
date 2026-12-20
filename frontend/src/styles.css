@@ -48,6 +48,42 @@ body {
   line-height: 1.25rem;
 }
 
+@media (pointer: coarse) {
+  button,
+  a[href],
+  select,
+  input:not([type="checkbox"], [type="radio"]),
+  [role="button"],
+  summary {
+    min-height: 44px;
+  }
+
+  .tap-icon {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: max(1rem, 16px);
+  }
+}
+
+@media (max-width: 767px) {
+  body:has(
+      input:not([type="checkbox"], [type="radio"]):focus,
+      textarea:focus,
+      select:focus
+    )
+    .bottom-tab-bar {
+    display: none;
+  }
+}
+
 .stat-card {
   @apply rounded-lg border border-border-subtle bg-surface-card;
 }
@@ -104,5 +140,24 @@ body {
 
   .print-modal {
     visibility: visible;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.sheet-panel {
+  animation: sheet-up 0.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-panel {
+    animation: none;
   }
 }

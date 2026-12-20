@@ -433,7 +433,7 @@ export default function GeneratePage() {
       </Show>
 
       <div class="grid gap-6 lg:grid-cols-[24rem_1fr]">
-        <div class="stat-card no-print h-fit p-5">
+        <div class="stat-card no-print h-fit min-w-0 p-4 md:p-5">
           <h2 class="text-lg font-semibold text-text-primary">
             Draft Configuration
           </h2>
@@ -570,7 +570,7 @@ export default function GeneratePage() {
 
       <Show when={resultPresentation()}>
         {(presentation) => (
-          <div class="flex flex-col gap-4">
+          <div class="flex min-w-0 flex-col gap-4">
             <Show when={bannerVisible()}>
               <div
                 role="status"
@@ -637,7 +637,7 @@ export default function GeneratePage() {
                   ? ` (${presentation().balanceLabel})`
                   : ""}
               </span>
-              <div class="no-print ml-auto flex gap-2">
+              <div class="no-print ml-auto flex flex-wrap gap-2">
                 <button
                   type="button"
                   disabled={saving() || savedDraft() !== null}

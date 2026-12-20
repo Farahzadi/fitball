@@ -207,43 +207,43 @@ export default function DraftResultPage() {
             <div class="stat-card grid grid-cols-2 gap-4 p-5 md:grid-cols-3 xl:grid-cols-6">
               <div>
                 <p class="text-sm text-text-secondary">Generated</p>
-                <p class="mt-1 font-semibold text-text-primary">
+                <p class="mt-1 text-sm font-semibold text-text-primary md:text-base">
                   {current().createdDisplay}
                 </p>
               </div>
               <div>
                 <p class="text-sm text-text-secondary">Configured Teams</p>
-                <p class="mt-1 font-semibold text-text-primary">
+                <p class="mt-1 text-sm font-semibold text-text-primary md:text-base">
                   {current().teamCount} Teams
                 </p>
               </div>
               <div>
                 <p class="text-sm text-text-secondary">Players Drafted</p>
-                <p class="mt-1 font-semibold text-text-primary">
+                <p class="mt-1 text-sm font-semibold text-text-primary md:text-base">
                   {rosterRows().length}
                 </p>
               </div>
               <div>
                 <p class="text-sm text-text-secondary">Total Strength</p>
-                <p class="mt-1 font-semibold text-text-primary">
+                <p class="mt-1 text-sm font-semibold text-text-primary md:text-base">
                   {current().totalPoolStrength.toFixed(1)}
                 </p>
               </div>
               <div>
                 <p class="text-sm text-text-secondary">Variance</p>
-                <p class="mt-1 font-semibold text-text-primary">
+                <p class="mt-1 text-sm font-semibold text-text-primary md:text-base">
                   {current().variance.toFixed(1)}
                 </p>
               </div>
               <div>
                 <p class="text-sm text-text-secondary">Status</p>
-                <p class="mt-1 font-semibold text-text-primary">
+                <p class="mt-1 text-sm font-semibold text-text-primary md:text-base">
                   Archived Match
                 </p>
               </div>
             </div>
 
-            <div class="flex flex-wrap items-start gap-6">
+            <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
               <div class="grid min-w-0 flex-1 gap-4 md:grid-cols-2">
                 <For each={current().teams}>
                   {(team) => (
@@ -292,7 +292,7 @@ export default function DraftResultPage() {
                 </For>
               </div>
 
-              <div class="stat-card w-96 max-w-full shrink-0 p-4">
+              <div class="stat-card w-full p-4 lg:w-96 lg:shrink-0">
                 <h3 class="font-semibold text-text-primary">
                   Historical Player Roster Snapshot
                 </h3>
