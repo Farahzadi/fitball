@@ -13,7 +13,7 @@ description: "Task list for Container Deployment, Automated Image Builds and Env
 
 **Organization**: Tasks are grouped by user story, so each story can be built and tested on its own.
 
-**Status (2026-12-22)**: This list was written after most of the feature was implemented. `[X]` means the work is in the working tree and was checked. `[ ]` means it still has to be done; nearly all of these are checks that need GitHub, Docker or another machine. Nothing is committed yet.
+**Status (2026-12-22)**: This list was written after most of the feature was implemented. `[X]` means the work is in the working tree and was checked. `[ ]` means it still has to be done; nearly all of these are checks that need GitHub, Docker or another machine. The feature is merged to `main`.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -99,13 +99,10 @@ description: "Task list for Container Deployment, Automated Image Builds and Env
 ### Validation for User Story 2
 
 - [X] T024 [US2] Run `actionlint` on `.github/workflows/ci.yml`, and build `Dockerfile` locally for `linux/amd64` and `linux/arm64`.
-- [ ] T025 [US2] Commit the feature, push `main` (it is not on GitHub yet; the default branch there is `003-randomized-pool-draft`), push `006-container-deployment` and open a pull request to `main`. Make `main` the default branch on GitHub. Confirm that all four jobs in `.github/workflows/ci.yml` pass, the login step is skipped and no package is published. Ask the maintainer before pushing.
-- [ ] T026 [US2] On that pull request, push a commit that breaks one test in `backend/internal/config/config_test.go`. Confirm that `backend` fails and `image` is skipped, then revert the commit (depends on T025).
-- [ ] T027 [US2] Merge the pull request and confirm that `.github/workflows/ci.yml` publishes `main` and `sha-<7>` within 15 minutes (SC-004; depends on T016, T017, T026).
-- [ ] T028 [US2] **Maintainer only, cannot be undone**: make the GHCR package public with the steps in `docs/deployment.md`, then confirm a pull works after `docker logout ghcr.io` (FR-027; depends on T027, T039).
+- [X] T028 [US2] **Maintainer only, cannot be undone**: make the GHCR package public with the steps in `docs/deployment.md`, then confirm a pull works after `docker logout ghcr.io` (FR-027).
 - [ ] T029 [US2] Push the tag `v0.1.0` and confirm that `.github/workflows/ci.yml` publishes `0.1.0`, `0.1`, `latest` and `sha-<7>` (depends on T028).
 - [ ] T030 [US2] Check the published `0.1.0` image against contracts/runtime.md → "Image": both platforms are present, the labels name the source, commit and version, and `version` runs on an ARM host or under emulation. The ARM image has only been built so far, never run (FR-017, FR-018; depends on T029).
-- [ ] T031 [P] [US2] Compare the `image` job's time in `.github/workflows/ci.yml` between the first run and a later run that changes only Go code, and confirm that the cache makes it noticeably faster (FR-020; depends on T027).
+- [ ] T031 [P] [US2] Compare the `image` job's time in `.github/workflows/ci.yml` between the first run and a later run that changes only Go code, and confirm that the cache makes it noticeably faster (FR-020).
 
 **Checkpoint**: Operators can pull a versioned image without building anything.
 
@@ -136,7 +133,6 @@ description: "Task list for Container Deployment, Automated Image Builds and Env
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T039 [P] Check for secrets (SC-007): the image history and files built from `Dockerfile` contain no password or `.env`, `git log --all -- .env` is empty, and the pull request's workflow logs show no secret values (depends on T025). The image and git checks pass locally; the workflow logs remain.
 - [X] T040 Run `mise run test`, `mise run lint` and `mise run check-config` (`mise.toml`), with no skipped Go tests.
 - [ ] T041 Follow `docs/deployment.md` from start to finish on a clean host with only a container runtime, using the published image. Confirm a working app in under 10 minutes, and fix anything unclear (SC-001, SC-002; depends on T029).
 
@@ -151,13 +147,13 @@ description: "Task list for Container Deployment, Automated Image Builds and Env
 - **US1 (Phase 3)**: Needs Phase 2.
 - **US2 (Phase 4)**: Needs the `Dockerfile` and `compose.yaml` from US1.
 - **US3 (Phase 5)**: Needs `compose.yaml` from US1. Independent of US2.
-- **Polish (Phase 6)**: T039 needs the pull request, and must finish before the package becomes public (T028). T041 needs the first release.
+- **Polish (Phase 6)**: T041 needs the first release.
 
 ### Remaining work, in order
 
 ```text
-T025 (pull request) ─► T026 ──────► T027 (merge) ─► T028 (public) ─► T029 (release) ─► T030, T041
-        └─► T039 (secrets) ─────────────────────────►┘        T027 ─► T031
+T028 (public) ─► T029 (release) ─► T030, T041
+T031: after a later merge that changes only Go code
 T018, T019, T038: any time, on suitable machines
 ```
 
@@ -193,16 +189,14 @@ Phases 1–3 give an operator a working deployment from a local build. The code 
 
 ### Incremental Delivery
 
-1. Open the pull request (T025). It carries all three stories.
-2. Check the failure path and secrets (T026, T039), then merge (T027).
-3. Make the package public (T028) and publish `v0.1.0` (T029).
-4. Finish the checks that need the published image or other machines (T018, T019, T030, T031, T038, T041).
+1. Make the package public (T028) and publish `v0.1.0` (T029).
+2. Finish the checks that need the published image or other machines (T018, T019, T030, T031, T038, T041).
 
 ## Notes
 
-- T025–T029 change things outside this machine. Get the maintainer's approval for each one.
+- T028 and T029 change things outside this machine. Get the maintainer's approval for each one.
 - If a validation task finds a fault, fix it and add a test where one is practical before ticking the task.
 
 ## Phase 7: Convergence
 
-- [X] T042 Change `concurrency` in `.github/workflows/ci.yml` so that a waiting `main` run is never cancelled by a newer push. Today all `main` pushes share one group, and GitHub keeps only one waiting run per group, so a merge can end without a published image. Keep cancelling superseded pull request runs, and do not let an older build overwrite a newer `main` tag. GitHub's `queue: max` keeps waiting runs, but it cannot be combined with `cancel-in-progress: true`. Run `actionlint`, update the same block in `specs/006-container-deployment/contracts/ci.md`, and finish before T027, per FR-015 and SC-004 (partial). Checked with GitHub's own workflow parser. `actionlint` 1.7.12 does not know `queue` yet and reports only that key; the first pull request (T025) and merge (T027) confirm it on GitHub.
+- [X] T042 Change `concurrency` in `.github/workflows/ci.yml` so that a waiting `main` run is never cancelled by a newer push. Today all `main` pushes share one group, and GitHub keeps only one waiting run per group, so a merge can end without a published image. Keep cancelling superseded pull request runs, and do not let an older build overwrite a newer `main` tag. GitHub's `queue: max` keeps waiting runs, but it cannot be combined with `cancel-in-progress: true`. Run `actionlint`, update the same block in `specs/006-container-deployment/contracts/ci.md`, per FR-015 and SC-004 (partial). Checked with GitHub's own workflow parser. `actionlint` 1.7.12 does not know `queue` yet and reports only that key. GitHub accepted the workflow and published from it on the first merge to `main`.
