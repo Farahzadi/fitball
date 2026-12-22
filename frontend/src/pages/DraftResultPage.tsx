@@ -6,8 +6,9 @@ import {
   For,
   Show,
 } from "solid-js";
-import { ApiClientError, getDraftResult } from "../api/client";
+import { ApiClientError, getDraftResult, getMatchSession } from "../api/client";
 import { drafts, players } from "../api/store";
+import MatchesSection from "../components/MatchesSection";
 import RatingSnapshotModal from "../components/RatingSnapshotModal";
 import {
   buildDraftPresentation,
@@ -25,7 +26,12 @@ import {
   ratingBandOf,
   weightedSum,
 } from "../presentation/players";
-import type { DraftResult, RatingBand, SnapshotPlayer } from "../types";
+import type {
+  DraftResult,
+  MatchSession,
+  RatingBand,
+  SnapshotPlayer,
+} from "../types";
 
 const BAND_TEXT_CLASS: Readonly<Record<RatingBand, string>> = {
   good: "text-rating-good",
@@ -50,12 +56,33 @@ export default function DraftResultPage() {
   const [draft, setDraft] = createSignal<DraftResult | null>(null);
   const [loading, setLoading] = createSignal(true);
   const [error, setError] = createSignal<string | null>(null);
+  const [session, setSession] = createSignal<MatchSession | null>(null);
+  const [sessionError, setSessionError] = createSignal<string | null>(null);
   const [selectedPlayer, setSelectedPlayer] =
     createSignal<SnapshotPlayer | null>(null);
   const [exportError, setExportError] = createSignal<string | null>(null);
   const [copyStatus, setCopyStatus] = createSignal<string | null>(null);
   const [copyFallback, setCopyFallback] = createSignal<string | null>(null);
   const [copyPending, setCopyPending] = createSignal(false);
+
+  // A failed match load never hides the draft, and can be retried.
+  const loadSession = async (draftId: string): Promise<void> => {
+    setSessionError(null);
+    try {
+      const loaded = await getMatchSession(draftId);
+      if (params.draftId === draftId) {
+        setSession(loaded);
+      }
+    } catch (caught) {
+      if (params.draftId === draftId) {
+        setSessionError(
+          caught instanceof ApiClientError
+            ? (caught.globalMessage ?? caught.message)
+            : "Unable to load matches. Please try again.",
+        );
+      }
+    }
+  };
 
   createEffect(
     () => params.draftId,
@@ -64,7 +91,9 @@ export default function DraftResultPage() {
         setLoading(true);
         setError(null);
         setDraft(null);
+        setSession(null);
         setSelectedPlayer(null);
+        const sessionLoad = loadSession(draftId);
         try {
           setDraft(await getDraftResult(draftId));
         } catch (caught) {
@@ -76,6 +105,7 @@ export default function DraftResultPage() {
         } finally {
           setLoading(false);
         }
+        await sessionLoad;
       })();
     },
   );
@@ -383,6 +413,33 @@ export default function DraftResultPage() {
                 </Show>
               </div>
             </div>
+
+            <Show when={session()}>
+              {(matchSession) => (
+                <MatchesSection
+                  draft={draft()!}
+                  session={matchSession()}
+                  onSession={setSession}
+                />
+              )}
+            </Show>
+            <Show when={sessionError()}>
+              {(message) => (
+                <div
+                  role="alert"
+                  class="no-print flex flex-wrap items-center gap-3 rounded-lg border border-error-border bg-error-bg p-3 text-sm text-error-text"
+                >
+                  <p>{message()}</p>
+                  <button
+                    type="button"
+                    class="rounded border border-error-border px-3 py-1.5"
+                    onClick={() => void loadSession(params.draftId)}
+                  >
+                    Retry loading matches
+                  </button>
+                </div>
+              )}
+            </Show>
 
             <Show when={selectedPlayer()}>
               {(player) => (

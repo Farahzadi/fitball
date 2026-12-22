@@ -207,3 +207,77 @@ export interface RatingSnapshotComparison {
 export type DrawerMode = "create" | "edit";
 
 export type StoreStatus = "loading" | "ready" | "error";
+
+/** Request body for POST/PUT /drafts/{draftId}/matches. */
+export interface ScorerInput {
+  /** Pool player id (`SnapshotPlayer.playerId`). */
+  playerId: string;
+  goals: number;
+}
+
+export interface MatchSideInput {
+  teamId: string;
+  score: number;
+  scorers: ScorerInput[];
+}
+
+export interface MatchInput {
+  /** Exactly two sides; `sides[0]` is stored as team A. */
+  sides: [MatchSideInput, MatchSideInput];
+}
+
+export interface MatchScorer {
+  playerId: string;
+  name: string;
+  draftedTeamNumber: number;
+  goals: number;
+}
+
+export interface MatchSide {
+  teamId: string;
+  teamNumber: number;
+  score: number;
+  unknownGoals: number;
+  scorers: MatchScorer[];
+}
+
+/** `a` and `b` name the winning side; `draw` means equal scores. */
+export type MatchOutcome = "a" | "b" | "draw";
+
+export interface Match {
+  id: string;
+  number: number;
+  loggedAt: string;
+  outcome: MatchOutcome;
+  sides: [MatchSide, MatchSide];
+}
+
+export interface StandingRow {
+  teamId: string;
+  teamNumber: number;
+  position: number;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  goalDifference: number;
+}
+
+export interface TopScorer {
+  playerId: string;
+  name: string;
+  goals: number;
+  position: number;
+}
+
+/** Response of every match endpoint. */
+export interface MatchSession {
+  draftId: string;
+  matches: Match[];
+  standings: StandingRow[];
+  mostWins: string[];
+  mostLosses: string[];
+  topScorers: TopScorer[];
+}

@@ -5,11 +5,12 @@ import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
 import DraftResultPage from "./DraftResultPage";
 import * as storeMock from "../api/store";
-import { getDraftResult, listPlayers } from "../api/client";
+import { ApiClientError, deleteMatch, getDraftResult, getMatchSession, listPlayers } from "../api/client";
 import type {
   Attributes,
   DraftHistoryEntry,
   DraftResult,
+  MatchSession,
   Player,
   SnapshotPlayer,
 } from "../types";
@@ -25,6 +26,8 @@ vi.mock("../api/client", async (importOriginal) => {
   return {
     ...actual,
     getDraftResult: vi.fn(),
+    getMatchSession: vi.fn(),
+    deleteMatch: vi.fn(),
     listPlayers: vi.fn(),
   };
 });
@@ -139,6 +142,18 @@ function historyEntryFor(r: DraftResult): DraftHistoryEntry {
   };
 }
 
+const emptySession: MatchSession = {
+  draftId: DRAFT_ID,
+  matches: [],
+  standings: result.teams.map((team, index) => ({
+    teamId: team.id, teamNumber: team.number, position: index + 1, played: 0, won: 0,
+    drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0, goalDifference: 0,
+  })),
+  mostWins: [],
+  mostLosses: [],
+  topScorers: [],
+};
+
 let dispose: (() => void) | undefined;
 let container: HTMLDivElement | undefined;
 let clipboardDescriptor: PropertyDescriptor | undefined;
@@ -146,6 +161,7 @@ let clipboardDescriptor: PropertyDescriptor | undefined;
 beforeEach(() => {
   setStore({ players: currentPool, drafts: [historyEntryFor(result)] });
   vi.mocked(getDraftResult).mockResolvedValue(result);
+  vi.mocked(getMatchSession).mockResolvedValue(emptySession);
   vi.mocked(listPlayers).mockResolvedValue(currentPool);
 });
 
@@ -319,6 +335,93 @@ describe("DraftResultPage", () => {
     await vi.waitFor(() => {
       flush();
       expect(text()).toContain("Current Pool Rating: 9.9");
+    });
+  });
+
+  describe("matches", () => {
+    const withMatch: MatchSession = {
+      ...emptySession,
+      matches: [
+        {
+          id: "m1", number: 1, loggedAt: "2026-12-20T19:41:07.120Z", outcome: "a",
+          sides: [
+            { teamId: "team-1", teamNumber: 1, score: 3, unknownGoals: 3, scorers: [] },
+            { teamId: "team-2", teamNumber: 2, score: 1, unknownGoals: 1, scorers: [] },
+          ],
+        },
+      ],
+      mostWins: ["team-1"],
+      mostLosses: ["team-2"],
+    };
+
+    it("loads the match session alongside the draft and shows Matches below the teams", async () => {
+      vi.mocked(getMatchSession).mockResolvedValue(withMatch);
+      renderPage();
+      await loaded();
+      expect(getDraftResult).toHaveBeenCalledWith(DRAFT_ID);
+      expect(getMatchSession).toHaveBeenCalledWith(DRAFT_ID);
+      await vi.waitFor(() => {
+        flush();
+        expect(text()).toContain("Match 1");
+      });
+      expect(text()).toContain("Most wins: Team 1");
+      const section = container!.querySelector('section[aria-label="Matches"]')!;
+      const teamCard = Array.from(container!.querySelectorAll("h3")).find((h) =>
+        h.textContent?.includes("TEAM"),
+      ) ?? container!.querySelector("h3")!;
+      expect(
+        teamCard.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it("requests the draft and the matches in parallel", async () => {
+      let releaseDraft: (value: DraftResult) => void = () => undefined;
+      vi.mocked(getDraftResult).mockReturnValue(
+        new Promise<DraftResult>((resolve) => {
+          releaseDraft = resolve;
+        }),
+      );
+      renderPage();
+      expect(getMatchSession).toHaveBeenCalledWith(DRAFT_ID);
+      releaseDraft(result);
+      await loaded();
+    });
+
+    it("replaces the shown session with the one a delete returns", async () => {
+      vi.mocked(getMatchSession).mockResolvedValue(withMatch);
+      vi.mocked(deleteMatch).mockResolvedValue(emptySession);
+      renderPage();
+      await vi.waitFor(() => {
+        flush();
+        expect(text()).toContain("Match 1");
+      });
+      clickButton("Delete");
+      clickButton("Delete match");
+      await vi.waitFor(() => {
+        flush();
+        expect(text()).toContain("No matches logged yet");
+      });
+      expect(deleteMatch).toHaveBeenCalledWith(DRAFT_ID, "m1");
+    });
+
+    it("keeps the draft visible and offers a retry when matches fail to load", async () => {
+      vi.mocked(getMatchSession).mockRejectedValueOnce(
+        new ApiClientError("Unable to reach the server.", "NETWORK_ERROR", 0),
+      );
+      renderPage();
+      await loaded();
+      await vi.waitFor(() => {
+        flush();
+        expect(text()).toContain("Unable to reach the server.");
+      });
+      expect(text()).toContain("Good Player");
+      vi.mocked(getMatchSession).mockResolvedValue(withMatch);
+      clickButton("Retry loading matches");
+      await vi.waitFor(() => {
+        flush();
+        expect(text()).toContain("Match 1");
+      });
+      expect(text()).not.toContain("Unable to reach the server.");
     });
   });
 });

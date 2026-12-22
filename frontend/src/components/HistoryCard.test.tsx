@@ -195,4 +195,12 @@ describe("HistoryCard", () => {
     expect(link).not.toBeNull();
     expect(link?.textContent).toContain("View Full Snapshot");
   });
+
+  it("shows no match results or summaries on the card (FR-010a)", () => {
+    renderCard({ draft: historyDraft(), selected: false, onSelect: noop });
+    const content = (container?.textContent ?? "").toLowerCase();
+    for (const word of ["match", "standing", "most wins", "most losses", "top scorer"]) {
+      expect(content).not.toContain(word);
+    }
+  });
 });

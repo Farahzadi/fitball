@@ -535,6 +535,17 @@ describe("GeneratePage preview", () => {
     expect(mockStore.refreshDraftsAndPlayers).not.toHaveBeenCalled();
   });
 
+  it("offers no match logging in the Draft Builder preview (FR-010)", async () => {
+    renderPage();
+    await loadedWithAll();
+    await generated(makePreview(3));
+    const content = text().toLowerCase();
+    expect(content).not.toContain("add match");
+    expect(content).not.toContain("standings");
+    expect(content).not.toContain("top scorers");
+    expect(container?.querySelector('section[aria-label="Matches"]')).toBeNull();
+  });
+
   it("shows only the selected players in a partial-selection preview", async () => {
     renderPage();
     await loaded();

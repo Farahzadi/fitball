@@ -16,6 +16,7 @@ import (
 type API struct {
 	store    playerStore
 	drafts   draftStore
+	matches  matchStore
 	settings settingsStore
 	newRNG   func() *rand.Rand
 	now      func() time.Time
@@ -36,6 +37,9 @@ func newRouter(playerStore playerStore) http.Handler {
 	api := &API{store: playerStore, newRNG: newDraftRNG, now: time.Now}
 	if drafts, ok := playerStore.(draftStore); ok {
 		api.drafts = drafts
+	}
+	if matches, ok := playerStore.(matchStore); ok {
+		api.matches = matches
 	}
 	if settings, ok := playerStore.(settingsStore); ok {
 		api.settings = settings
@@ -98,6 +102,12 @@ func (api *API) registerDraftRoutes(router chi.Router) {
 	router.Post("/preview", api.previewDraft)
 	router.Get("/", api.listDrafts)
 	router.Get("/{draftId}", api.getDraft)
+	router.Route("/{draftId}/matches", func(router chi.Router) {
+		router.Get("/", api.listMatches)
+		router.Post("/", api.createMatch)
+		router.Put("/{matchId}", api.replaceMatch)
+		router.Delete("/{matchId}", api.deleteMatch)
+	})
 }
 
 func (api *API) registerSettingsRoutes(router chi.Router) {

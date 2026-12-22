@@ -9,6 +9,10 @@ import {
   getTeamCount,
   listDraftHistory,
   listPlayers,
+  getMatchSession,
+  createMatch,
+  updateMatch,
+  deleteMatch,
   updatePlayer,
   updateTeamCount,
 } from "./client";
@@ -16,6 +20,8 @@ import type {
   DraftHistoryEntry,
   DraftPreview,
   DraftResult,
+  MatchInput,
+  MatchSession,
   Player,
   PlayerInput,
 } from "../types";
@@ -439,5 +445,98 @@ describe("settings client methods", () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/v1/settings/team-count");
     expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/v1/drafts/preview");
     expect(fetchMock.mock.calls[1]?.[1]?.body).toBe('{"playerIds":["a","b"],"teamCount":4}');
+  });
+});
+
+describe("match client functions", () => {
+  const draftId = "54d9c44b-b3a9-4386-9ae6-01db6b7a1db9";
+  const matchId = "99999999-9999-4999-8999-999999999999";
+  const session: MatchSession = {
+    draftId,
+    matches: [],
+    standings: [],
+    mostWins: [],
+    mostLosses: [],
+    topScorers: [],
+  };
+  const input: MatchInput = {
+    sides: [
+      { teamId: "t1", score: 3, scorers: [{ playerId: "p1", goals: 2 }] },
+      { teamId: "t2", score: 1, scorers: [] },
+    ],
+  };
+
+  function stubFetch(status = 200, body: unknown = session) {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse(status, body));
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  function lastCall(fetchMock: ReturnType<typeof stubFetch>) {
+    const [url, init] = fetchMock.mock.calls[0]!;
+    return { url, init: init as RequestInit };
+  }
+
+  it("gets a draft's match session", async () => {
+    const fetchMock = stubFetch();
+    await expect(getMatchSession(draftId)).resolves.toEqual(session);
+    const { url, init } = lastCall(fetchMock);
+    expect(url).toBe(`/api/v1/drafts/${draftId}/matches`);
+    expect(init.method).toBeUndefined();
+  });
+
+  it("creates a match with a JSON body", async () => {
+    const fetchMock = stubFetch(201);
+    await expect(createMatch(draftId, input)).resolves.toEqual(session);
+    const { url, init } = lastCall(fetchMock);
+    expect(url).toBe(`/api/v1/drafts/${draftId}/matches`);
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body as string)).toEqual(input);
+  });
+
+  it("replaces a match with PUT", async () => {
+    const fetchMock = stubFetch();
+    await updateMatch(draftId, matchId, input);
+    const { url, init } = lastCall(fetchMock);
+    expect(url).toBe(`/api/v1/drafts/${draftId}/matches/${matchId}`);
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body as string)).toEqual(input);
+  });
+
+  it("deletes a match without a body and returns the session", async () => {
+    const fetchMock = stubFetch();
+    await expect(deleteMatch(draftId, matchId)).resolves.toEqual(session);
+    const { url, init } = lastCall(fetchMock);
+    expect(url).toBe(`/api/v1/drafts/${draftId}/matches/${matchId}`);
+    expect(init.method).toBe("DELETE");
+    expect(init.body).toBeUndefined();
+  });
+
+  it("exposes server field paths as fieldErrors", async () => {
+    stubFetch(400, {
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "One or more fields are invalid.",
+        fields: [
+          { field: "sides[1].teamId", message: "A match needs two different teams." },
+          { field: "sides[0].scorers", message: "Assigned goals cannot exceed the team's score." },
+        ],
+      },
+    });
+    const error = await createMatch(draftId, input).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ApiClientError);
+    expect((error as ApiClientError).fieldErrors).toEqual({
+      "sides[1].teamId": "A match needs two different teams.",
+      "sides[0].scorers": "Assigned goals cannot exceed the team's score.",
+    });
+  });
+
+  it("maps a missing match to MATCH_NOT_FOUND", async () => {
+    stubFetch(404, { error: { code: "MATCH_NOT_FOUND", message: "Match not found." } });
+    const error = await deleteMatch(draftId, matchId).catch((caught: unknown) => caught);
+    expect((error as ApiClientError).code).toBe("MATCH_NOT_FOUND");
+    expect((error as ApiClientError).status).toBe(404);
   });
 });
