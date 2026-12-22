@@ -100,8 +100,8 @@ description: "Task list for Container Deployment, Automated Image Builds and Env
 
 - [X] T024 [US2] Run `actionlint` on `.github/workflows/ci.yml`, and build `Dockerfile` locally for `linux/amd64` and `linux/arm64`.
 - [X] T028 [US2] **Maintainer only, cannot be undone**: make the GHCR package public with the steps in `docs/deployment.md`, then confirm a pull works after `docker logout ghcr.io` (FR-027).
-- [ ] T029 [US2] Push the tag `v0.1.0` and confirm that `.github/workflows/ci.yml` publishes `0.1.0`, `0.1`, `latest` and `sha-<7>` (depends on T028).
-- [ ] T030 [US2] Check the published `0.1.0` image against contracts/runtime.md → "Image": both platforms are present, the labels name the source, commit and version, and `version` runs on an ARM host or under emulation. The ARM image has only been built so far, never run (FR-017, FR-018; depends on T029).
+- [X] T029 [US2] Push the tag `v0.1.0` and confirm that `.github/workflows/ci.yml` publishes `0.1.0`, `0.1`, `latest` and `sha-<7>` (depends on T028).
+- [ ] T030 [US2] Check the published `0.1.0` image against contracts/runtime.md → "Image": both platforms are present, the labels name the source, commit and version, and `version` runs on an ARM host or under emulation. The ARM image has only been built so far, never run (FR-017, FR-018; depends on T029). Partly done: both platforms, the labels, user, size, contents and health check are correct, and `version` runs on x86. Running it on ARM remains.
 - [ ] T031 [P] [US2] Compare the `image` job's time in `.github/workflows/ci.yml` between the first run and a later run that changes only Go code, and confirm that the cache makes it noticeably faster (FR-020).
 
 **Checkpoint**: Operators can pull a versioned image without building anything.
