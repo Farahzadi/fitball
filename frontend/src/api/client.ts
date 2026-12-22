@@ -4,7 +4,11 @@ import type {
   DraftHistoryEntry,
   DraftHistoryResponse,
   DraftResult,
-  GenerateDraftRequest,
+  DraftPreview,
+  MatchInput,
+  MatchSession,
+  PreviewDraftRequest,
+  SaveDraftRequest,
   Player,
   PlayerInput,
   PlayerListResponse,
@@ -217,8 +221,21 @@ export function updatePlayer(
   });
 }
 
-export function generateDraft(
-  input: GenerateDraftRequest = {},
+/** Generates a randomized, unsaved draft from the selected players. */
+export function previewDraft(
+  input: PreviewDraftRequest,
+  options: PlayerRequestOptions = {},
+): Promise<DraftPreview> {
+  return apiFetch<DraftPreview>("/drafts/preview", {
+    ...options,
+    method: "POST",
+    body: input,
+  });
+}
+
+/** Saves a previewed assignment exactly as shown. */
+export function saveDraft(
+  input: SaveDraftRequest,
   options: PlayerRequestOptions = {},
 ): Promise<DraftResult> {
   return apiFetch<DraftResult>("/drafts", {
@@ -260,4 +277,53 @@ export async function updateTeamCount(
     body,
   });
   return response.teamCount;
+}
+
+function matchesPath(draftId: string, matchId?: string): string {
+  const base = `/drafts/${encodeURIComponent(draftId)}/matches`;
+  return matchId === undefined ? base : `${base}/${encodeURIComponent(matchId)}`;
+}
+
+/** Matches, standings and top scorers of a saved draft. */
+export function getMatchSession(
+  draftId: string,
+  options: PlayerRequestOptions = {},
+): Promise<MatchSession> {
+  return apiFetch<MatchSession>(matchesPath(draftId), options);
+}
+
+export function createMatch(
+  draftId: string,
+  input: MatchInput,
+  options: PlayerRequestOptions = {},
+): Promise<MatchSession> {
+  return apiFetch<MatchSession>(matchesPath(draftId), {
+    ...options,
+    method: "POST",
+    body: input,
+  });
+}
+
+export function updateMatch(
+  draftId: string,
+  matchId: string,
+  input: MatchInput,
+  options: PlayerRequestOptions = {},
+): Promise<MatchSession> {
+  return apiFetch<MatchSession>(matchesPath(draftId, matchId), {
+    ...options,
+    method: "PUT",
+    body: input,
+  });
+}
+
+export function deleteMatch(
+  draftId: string,
+  matchId: string,
+  options: PlayerRequestOptions = {},
+): Promise<MatchSession> {
+  return apiFetch<MatchSession>(matchesPath(draftId, matchId), {
+    ...options,
+    method: "DELETE",
+  });
 }

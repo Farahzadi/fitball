@@ -49,7 +49,7 @@ export default function HistoryCard(props: HistoryCardProps) {
       }}
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h3 class="text-base font-semibold text-text-primary">
+        <h3 class="min-w-0 break-words text-base font-semibold text-text-primary">
           {props.draft.title}
         </h3>
         {props.selected ? (

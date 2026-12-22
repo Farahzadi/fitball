@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
 import HistoryPage from "./HistoryPage";
+import { setViewport } from "../lib/testViewport";
 import * as storeMock from "../api/store";
 import { getDraftResult } from "../api/client";
 import type {
@@ -252,5 +253,82 @@ describe("HistoryPage", () => {
     await vi.waitFor(() => expect(createObjectURL).toHaveBeenCalled());
     Reflect.deleteProperty(window.URL, "createObjectURL");
     Reflect.deleteProperty(window.URL, "revokeObjectURL");
+  });
+});
+
+describe("HistoryPage on a phone", () => {
+  beforeEach(() => {
+    setViewport(375, 667);
+  });
+
+  afterEach(() => {
+    setViewport(1024, 768);
+  });
+
+  const sheet = () =>
+    document.querySelector<HTMLElement>('[role="dialog"]');
+
+  function buttonsNamed(name: string): HTMLButtonElement[] {
+    return Array.from(document.querySelectorAll<HTMLButtonElement>("button")).filter(
+      (button) => (button.textContent ?? "").trim() === name,
+    );
+  }
+
+  it("renders no inline quick view and opens a sheet when a card is tapped", () => {
+    renderPage();
+    expect(sheet()).toBeNull();
+    expect(container?.querySelector("aside")).toBeNull();
+    expect(buttonsNamed("Export CSV")).toHaveLength(0);
+
+    clickCardWithTitle("Draft Result #002");
+    const dialog = sheet();
+    expect(dialog).not.toBeNull();
+    expect(dialog?.querySelector("aside")?.textContent).toContain("22.0");
+    expect(buttonsNamed("Export CSV")).toHaveLength(1);
+    expect(buttonsNamed("Copy CSV")).toHaveLength(1);
+  });
+
+  it("closes from the close button, backdrop, Escape and popstate, keeping the selection", () => {
+    const closers: Array<() => void> = [
+      () =>
+        document
+          .querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Close"]')
+          ?.click(),
+      () =>
+        document
+          .querySelector<HTMLElement>('[data-testid="sheet-backdrop"]')
+          ?.click(),
+      () =>
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        ),
+      () => window.dispatchEvent(new PopStateEvent("popstate")),
+    ];
+    renderPage();
+    for (const close of closers) {
+      clickCardWithTitle("Draft Result #002");
+      expect(sheet()).not.toBeNull();
+      close();
+      flush();
+      expect(sheet()).toBeNull();
+      const selected = cardButtons().filter((card) =>
+        (card.textContent ?? "").includes("Selected Draft"),
+      );
+      expect(selected).toHaveLength(1);
+      expect(selected[0]?.textContent).toContain("Draft Result #002");
+    }
+  });
+
+  it("swaps to the inline panel when the viewport grows past 1024px", () => {
+    renderPage();
+    clickCardWithTitle("Draft Result #002");
+    expect(sheet()).not.toBeNull();
+    setViewport(1280, 800);
+    flush();
+    expect(sheet()).toBeNull();
+    const inline = container?.querySelector("aside");
+    expect(inline?.textContent).toContain("22.0");
+    expect(buttonsNamed("Export CSV")).toHaveLength(1);
+    expect(buttonsNamed("Copy CSV")).toHaveLength(1);
   });
 });

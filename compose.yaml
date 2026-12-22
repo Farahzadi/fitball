@@ -1,0 +1,57 @@
+# Fitball and its database on one host. Settings come from .env in this
+# directory (copy .env.example). See docs/deployment.md.
+name: fitball
+
+services:
+  db:
+    image: docker.io/library/postgres:19-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fitball}
+      POSTGRES_USER: ${POSTGRES_USER:-fitball}
+      # Stops "up" with this message when neither setting has a value. With an
+      # external DATABASE_URL this service is not started, so the value is unused.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-${DATABASE_URL:?POSTGRES_PASSWORD is required (or set DATABASE_URL)}}
+    volumes:
+      # The parent of the data directory, as the image expects since PostgreSQL 18.
+      - fitball-db:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: during first-time setup the server listens only on its socket.
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      start_period: 60s
+      retries: 10
+
+  app:
+    image: ${FITBALL_IMAGE:-ghcr.io/farahzadi/fitball}:${FITBALL_TAG:-latest}
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fitball}
+      POSTGRES_USER: ${POSTGRES_USER:-fitball}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      # Facts about the db service above, whatever .env says for local development.
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_SSLMODE: disable
+      DATABASE_URL: ${DATABASE_URL:-}
+      MIGRATE_ON_START: ${MIGRATE_ON_START:-true}
+      DB_CONNECT_TIMEOUT: ${DB_CONNECT_TIMEOUT:-60s}
+    ports:
+      - "${FITBALL_BIND_ADDRESS:-0.0.0.0}:${FITBALL_PORT:-8080}:8080"
+    # Repeated from the Dockerfile because images built by Podman do not keep it.
+    healthcheck:
+      test: ["CMD", "/app/fitball", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    # The server finishes in-flight requests for up to 10 seconds.
+    stop_grace_period: 15s
+
+volumes:
+  fitball-db:

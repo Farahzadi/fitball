@@ -7,6 +7,9 @@ import {
   playerBadgeLabel,
 } from "../api/store";
 import A from "./Link";
+import BottomTabBar from "./BottomTabBar";
+import type { TabDefinition } from "./BottomTabBar";
+import { For, createSignal } from "solid-js";
 
 function formatUtcDate(iso: string): string {
   const date = new Date(iso);
@@ -40,15 +43,18 @@ function badgeClass(): string {
   return "ml-1 rounded-full bg-accent-soft px-2 py-0.5 text-xs leading-4 text-accent-soft-text";
 }
 
-const playersIcon = (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 20 20"
-    class="h-4 w-4"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.6"
-  >
+const iconProps = {
+  "aria-hidden": "true" as const,
+  viewBox: "0 0 20 20",
+  fill: "none",
+  stroke: "currentColor",
+  "stroke-width": "1.6",
+};
+
+// Functions, not constants: a Solid JSX node mounts in one place only, and
+// both the top nav and the bottom tab bar render these icons.
+const playersIcon = (cls: string) => (
+  <svg {...iconProps} class={cls}>
     <circle cx="7.25" cy="6.75" r="2.9" />
     <path
       d="M1.5 16.5c.7-2.7 2.9-4.4 5.75-4.4s5.05 1.7 5.75 4.4"
@@ -59,15 +65,8 @@ const playersIcon = (
   </svg>
 );
 
-const builderIcon = (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 20 20"
-    class="h-4 w-4"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.6"
-  >
+const builderIcon = (cls: string) => (
+  <svg {...iconProps} class={cls}>
     <path
       d="M11 1.5 4 11.5h4.5L9 18.5l7-10h-4.5L11 1.5Z"
       stroke-linejoin="round"
@@ -75,32 +74,17 @@ const builderIcon = (
   </svg>
 );
 
-const historyIcon = (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 20 20"
-    class="h-4 w-4"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.6"
-  >
+const historyIcon = (cls: string) => (
+  <svg {...iconProps} class={cls}>
     <circle cx="10" cy="10" r="7.4" />
     <path d="M10 5.6V10l3 2.1" stroke-linecap="round" stroke-linejoin="round" />
   </svg>
 );
 
-interface TabProps {
-  href: string;
-  label: string;
-  icon: JSX.Element;
-  badgeLabel: () => string;
-  active: () => boolean;
-}
-
-function Tab(props: TabProps) {
+function Tab(props: TabDefinition) {
   return (
     <A href={props.href} class={tabClass(props.active())}>
-      {props.icon}
+      {props.icon("h-4 w-4")}
       <span>{props.label}</span>
       <span class={badgeClass()}>{props.badgeLabel()}</span>
     </A>
@@ -118,10 +102,39 @@ export default function AppShell(props: AppShellProps) {
   const historyActive = () =>
     location.pathname === "/history" || location.pathname.startsWith("/drafts/");
 
+  const [pillsOpen, setPillsOpen] = createSignal(false);
+
+  const tabs: TabDefinition[] = [
+    {
+      href: "/",
+      label: "Player Pool",
+      shortLabel: "Players",
+      icon: playersIcon,
+      badgeLabel: playerBadgeLabel,
+      active: playerPoolActive,
+    },
+    {
+      href: "/generate",
+      label: "Draft Builder",
+      shortLabel: "Builder",
+      icon: builderIcon,
+      badgeLabel: playerBadgeLabel,
+      active: builderActive,
+    },
+    {
+      href: "/history",
+      label: "Draft History",
+      shortLabel: "History",
+      icon: historyIcon,
+      badgeLabel: draftBadgeLabel,
+      active: historyActive,
+    },
+  ];
+
   return (
     <div class="min-h-screen bg-surface-base">
       <header class="no-print border-b border-border-subtle">
-        <div class="mx-auto flex max-w-[80rem] flex-wrap items-center justify-between gap-3 px-6 py-3">
+        <div class="mx-auto flex max-w-[80rem] flex-wrap items-center justify-between gap-3 px-4 py-2 md:px-6 md:py-3">
           <div class="flex items-center gap-2.5">
             <svg
               aria-hidden="true"
@@ -137,39 +150,53 @@ export default function AppShell(props: AppShellProps) {
               PITCHDRAFT
             </span>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            class="tap-icon no-print rounded-full text-text-secondary hover:text-text-primary md:hidden"
+            aria-label="Show status details"
+            aria-expanded={pillsOpen() ? "true" : "false"}
+            aria-controls="status-pills"
+            onClick={() => setPillsOpen((open) => !open)}
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              class="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+            >
+              <circle cx="10" cy="10" r="7.4" />
+              <path d="M10 9v5" stroke-linecap="round" />
+              <circle cx="10" cy="6.3" r="0.6" fill="currentColor" />
+            </svg>
+          </button>
+          <div
+            id="status-pills"
+            class={
+              pillsOpen()
+                ? "flex w-full flex-wrap items-center gap-2 md:w-auto"
+                : "hidden flex-wrap items-center gap-2 md:flex"
+            }
+          >
             <span class="pill">Feature branch: 002-screenshot-ui-redesign</span>
             <span class="pill">{draftStatusLabel()}</span>
             <span class="pill">Single Organizer (No Login Required)</span>
           </div>
         </div>
       </header>
-      <nav aria-label="Primary navigation" class="no-print border-b border-border-subtle">
+      <nav
+        aria-label="Primary navigation"
+        class="no-print hidden border-b border-border-subtle md:block"
+      >
         <div class="mx-auto flex max-w-[80rem] px-6">
-          <Tab
-            href="/"
-            label="Player Pool"
-            icon={playersIcon}
-            badgeLabel={playerBadgeLabel}
-            active={playerPoolActive}
-          />
-          <Tab
-            href="/generate"
-            label="Draft Builder"
-            icon={builderIcon}
-            badgeLabel={playerBadgeLabel}
-            active={builderActive}
-          />
-          <Tab
-            href="/history"
-            label="Draft History"
-            icon={historyIcon}
-            badgeLabel={draftBadgeLabel}
-            active={historyActive}
-          />
+          <For each={tabs}>{(tab) => <Tab {...tab} />}</For>
         </div>
       </nav>
-      <main class="mx-auto max-w-[80rem] px-6 py-6">{props.children}</main>
+      <main class="mx-auto max-w-[80rem] px-4 py-4 pb-[calc(4rem+env(safe-area-inset-bottom))] md:px-6 md:py-6">
+        {props.children}
+      </main>
+      <BottomTabBar tabs={tabs} />
     </div>
   );
 }

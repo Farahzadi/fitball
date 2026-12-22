@@ -302,7 +302,7 @@ func countTestRows(t *testing.T, database *Postgres, table string) int {
 	t.Helper()
 	allowed := map[string]bool{
 		"players": true, "draft_results": true, "draft_players": true,
-		"teams": true, "team_players": true,
+		"teams": true, "team_players": true, "matches": true, "match_goals": true,
 	}
 	if !allowed[table] {
 		t.Fatalf("unexpected test table %q", table)

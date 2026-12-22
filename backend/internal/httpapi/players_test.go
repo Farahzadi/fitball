@@ -21,12 +21,13 @@ type fakePlayerStore struct {
 	createPlayer      func(context.Context, domain.PlayerInput) (domain.Player, error)
 	listPlayers       func(context.Context) ([]domain.Player, error)
 	updatePlayer      func(context.Context, string, domain.PlayerInput) (domain.Player, error)
-	createDraft       func(context.Context, *int) (domain.DraftResult, error)
+	playersByIDs      func(context.Context, []string) ([]domain.Player, error)
+	saveDraft         func(context.Context, int, []domain.AssignmentTeam) (domain.DraftResult, error)
 	getDraft          func(context.Context, string) (domain.DraftResult, error)
 	listDrafts        func(context.Context) ([]domain.DraftHistoryEntry, error)
 	getTeamCount      func(context.Context) (int, error)
 	updateTeamCount   func(context.Context, int) (int, error)
-	lastTeamCount     *int
+	saveCalls         int
 	lastSettingsCount int
 	createCalls       int
 	updateCalls       int

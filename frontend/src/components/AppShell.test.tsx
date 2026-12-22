@@ -272,3 +272,79 @@ describe("count badges", () => {
     expect(container?.textContent).toContain("1 Saved Draft");
   });
 });
+
+describe("bottom tab bar", () => {
+  function bottomNav(): HTMLElement | null {
+    return (
+      Array.from(
+        container?.querySelectorAll<HTMLElement>(
+          'nav[aria-label="Primary navigation"]',
+        ) ?? [],
+      ).find((nav) => nav.classList.contains("bottom-tab-bar")) ?? null
+    );
+  }
+
+  it("holds exactly three short-labelled links", () => {
+    renderShell();
+    const links = Array.from(bottomNav()?.querySelectorAll("a") ?? []);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([
+      "/",
+      "/generate",
+      "/history",
+    ]);
+    expect(links.map((a) => a.textContent?.trim())).toEqual([
+      "Players",
+      "Builder",
+      "History",
+    ]);
+  });
+
+  it("marks the current route with aria-current", () => {
+    routerState.pathname = "/generate";
+    renderShell();
+    const current = Array.from(bottomNav()?.querySelectorAll("a") ?? []).filter(
+      (a) => a.getAttribute("aria-current") === "page",
+    );
+    expect(current.map((a) => a.getAttribute("href"))).toEqual(["/generate"]);
+  });
+
+  it("keeps History current on a draft result route", () => {
+    routerState.pathname = "/drafts/abc";
+    renderShell();
+    const history = bottomNav()?.querySelector('a[href="/history"]');
+    expect(history?.getAttribute("aria-current")).toBe("page");
+  });
+});
+
+describe("status info toggle", () => {
+  function infoButton(): HTMLButtonElement | null {
+    return (
+      container?.querySelector<HTMLButtonElement>("button[aria-controls]") ??
+      null
+    );
+  }
+
+  it("starts collapsed and toggles the pills container", () => {
+    renderShell();
+    const button = infoButton();
+    expect(button).not.toBeNull();
+    expect(button?.getAttribute("aria-label")).toBeTruthy();
+    expect(button?.getAttribute("aria-expanded")).toBe("false");
+    const pills = container?.querySelector<HTMLElement>(
+      `#${button?.getAttribute("aria-controls")}`,
+    );
+    expect(pills).not.toBeNull();
+    expect(pills?.querySelectorAll(".pill")).toHaveLength(3);
+    expect(pills?.classList.contains("hidden")).toBe(true);
+
+    button?.click();
+    flush();
+    expect(button?.getAttribute("aria-expanded")).toBe("true");
+    expect(pills?.classList.contains("hidden")).toBe(false);
+
+    button?.click();
+    flush();
+    expect(button?.getAttribute("aria-expanded")).toBe("false");
+    expect(pills?.classList.contains("hidden")).toBe(true);
+  });
+});

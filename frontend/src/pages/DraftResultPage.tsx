@@ -6,8 +6,9 @@ import {
   For,
   Show,
 } from "solid-js";
-import { ApiClientError, getDraftResult } from "../api/client";
+import { ApiClientError, getDraftResult, getMatchSession } from "../api/client";
 import { drafts, players } from "../api/store";
+import MatchesSection from "../components/MatchesSection";
 import RatingSnapshotModal from "../components/RatingSnapshotModal";
 import {
   buildDraftPresentation,
@@ -25,7 +26,12 @@ import {
   ratingBandOf,
   weightedSum,
 } from "../presentation/players";
-import type { DraftResult, RatingBand, SnapshotPlayer } from "../types";
+import type {
+  DraftResult,
+  MatchSession,
+  RatingBand,
+  SnapshotPlayer,
+} from "../types";
 
 const BAND_TEXT_CLASS: Readonly<Record<RatingBand, string>> = {
   good: "text-rating-good",
@@ -50,12 +56,33 @@ export default function DraftResultPage() {
   const [draft, setDraft] = createSignal<DraftResult | null>(null);
   const [loading, setLoading] = createSignal(true);
   const [error, setError] = createSignal<string | null>(null);
+  const [session, setSession] = createSignal<MatchSession | null>(null);
+  const [sessionError, setSessionError] = createSignal<string | null>(null);
   const [selectedPlayer, setSelectedPlayer] =
     createSignal<SnapshotPlayer | null>(null);
   const [exportError, setExportError] = createSignal<string | null>(null);
   const [copyStatus, setCopyStatus] = createSignal<string | null>(null);
   const [copyFallback, setCopyFallback] = createSignal<string | null>(null);
   const [copyPending, setCopyPending] = createSignal(false);
+
+  // A failed match load never hides the draft, and can be retried.
+  const loadSession = async (draftId: string): Promise<void> => {
+    setSessionError(null);
+    try {
+      const loaded = await getMatchSession(draftId);
+      if (params.draftId === draftId) {
+        setSession(loaded);
+      }
+    } catch (caught) {
+      if (params.draftId === draftId) {
+        setSessionError(
+          caught instanceof ApiClientError
+            ? (caught.globalMessage ?? caught.message)
+            : "Unable to load matches. Please try again.",
+        );
+      }
+    }
+  };
 
   createEffect(
     () => params.draftId,
@@ -64,7 +91,9 @@ export default function DraftResultPage() {
         setLoading(true);
         setError(null);
         setDraft(null);
+        setSession(null);
         setSelectedPlayer(null);
+        const sessionLoad = loadSession(draftId);
         try {
           setDraft(await getDraftResult(draftId));
         } catch (caught) {
@@ -76,6 +105,7 @@ export default function DraftResultPage() {
         } finally {
           setLoading(false);
         }
+        await sessionLoad;
       })();
     },
   );
@@ -207,43 +237,43 @@ export default function DraftResultPage() {
             <div class="stat-card grid grid-cols-2 gap-4 p-5 md:grid-cols-3 xl:grid-cols-6">
               <div>
                 <p class="text-sm text-text-secondary">Generated</p>
-                <p class="mt-1 font-semibold text-text-primary">
+                <p class="mt-1 text-sm font-semibold text-text-primary md:text-base">
                   {current().createdDisplay}
                 </p>
               </div>
               <div>
                 <p class="text-sm text-text-secondary">Configured Teams</p>
-                <p class="mt-1 font-semibold text-text-primary">
+                <p class="mt-1 text-sm font-semibold text-text-primary md:text-base">
                   {current().teamCount} Teams
                 </p>
               </div>
               <div>
                 <p class="text-sm text-text-secondary">Players Drafted</p>
-                <p class="mt-1 font-semibold text-text-primary">
+                <p class="mt-1 text-sm font-semibold text-text-primary md:text-base">
                   {rosterRows().length}
                 </p>
               </div>
               <div>
                 <p class="text-sm text-text-secondary">Total Strength</p>
-                <p class="mt-1 font-semibold text-text-primary">
+                <p class="mt-1 text-sm font-semibold text-text-primary md:text-base">
                   {current().totalPoolStrength.toFixed(1)}
                 </p>
               </div>
               <div>
                 <p class="text-sm text-text-secondary">Variance</p>
-                <p class="mt-1 font-semibold text-text-primary">
+                <p class="mt-1 text-sm font-semibold text-text-primary md:text-base">
                   {current().variance.toFixed(1)}
                 </p>
               </div>
               <div>
                 <p class="text-sm text-text-secondary">Status</p>
-                <p class="mt-1 font-semibold text-text-primary">
+                <p class="mt-1 text-sm font-semibold text-text-primary md:text-base">
                   Archived Match
                 </p>
               </div>
             </div>
 
-            <div class="flex flex-wrap items-start gap-6">
+            <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
               <div class="grid min-w-0 flex-1 gap-4 md:grid-cols-2">
                 <For each={current().teams}>
                   {(team) => (
@@ -292,7 +322,7 @@ export default function DraftResultPage() {
                 </For>
               </div>
 
-              <div class="stat-card w-96 max-w-full shrink-0 p-4">
+              <div class="stat-card w-full p-4 lg:w-96 lg:shrink-0">
                 <h3 class="font-semibold text-text-primary">
                   Historical Player Roster Snapshot
                 </h3>
@@ -383,6 +413,33 @@ export default function DraftResultPage() {
                 </Show>
               </div>
             </div>
+
+            <Show when={session()}>
+              {(matchSession) => (
+                <MatchesSection
+                  draft={draft()!}
+                  session={matchSession()}
+                  onSession={setSession}
+                />
+              )}
+            </Show>
+            <Show when={sessionError()}>
+              {(message) => (
+                <div
+                  role="alert"
+                  class="no-print flex flex-wrap items-center gap-3 rounded-lg border border-error-border bg-error-bg p-3 text-sm text-error-text"
+                >
+                  <p>{message()}</p>
+                  <button
+                    type="button"
+                    class="rounded border border-error-border px-3 py-1.5"
+                    onClick={() => void loadSession(params.draftId)}
+                  >
+                    Retry loading matches
+                  </button>
+                </div>
+              )}
+            </Show>
 
             <Show when={selectedPlayer()}>
               {(player) => (

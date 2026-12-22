@@ -7,9 +7,12 @@
 import type {
   DraftHistoryEntry,
   DraftPresentation,
+  DraftPreview,
   DraftResult,
+  DraftSeed,
   HistoryPlayer,
   PlayerPresentation,
+  SaveDraftRequest,
   SeedBreakdown,
   SeedTier,
   SnapshotPlayer,
@@ -260,26 +263,44 @@ export function buildSeedBreakdown(
   return { complete, remainder, q, r };
 }
 
+export function seedLabelOf(seed: number): string {
+  return seed === 0 ? "Remainder" : `Seed ${seed}`;
+}
+
+interface SeededDraftLike {
+  teamCount: number;
+  teams: {
+    number: number;
+    players: { playerId: string; overall: number; seed?: DraftSeed }[];
+  }[];
+}
+
 /**
- * Resolves each saved member's draft-seed label (`Seed N` or `Remainder`)
- * from the snapshot itself, using the same deterministic order the backend
- * generated with (overall DESC, playerId ASC). With player count n and team
- * count k, q = floor(n/k) complete seeds of k players and the final
- * r = n mod k players are `Remainder` (data-model.md "Draft Seed —
- * FR-016, FR-019, FR-023"). Keyed by `playerId`; each player appears once
- * per draft.
+ * Resolves each member's draft-seed label (`Seed N` or `Remainder`). Drafts
+ * that store seeds (feature 003) use them directly, because ties at a seed
+ * boundary are broken at random. Older drafts without stored seeds derive
+ * labels from the order feature 001 generated with (overall DESC, playerId
+ * ASC): q = floor(n/k) complete seeds of k players, and the final r = n mod k
+ * players are `Remainder`. Keyed by `playerId`; each player appears once per
+ * draft.
  */
 export function draftSeedLabels(
-  draft: DraftResult,
+  draft: SeededDraftLike,
 ): ReadonlyMap<string, string> {
   const members = draft.teams.flatMap((team) => team.players);
+  const labels = new Map<string, string>();
+  if (members.length > 0 && members.every((player) => typeof player.seed === "number")) {
+    for (const player of members) {
+      labels.set(player.playerId, seedLabelOf(player.seed as number));
+    }
+    return labels;
+  }
   const sorted = [...members].sort(
     (a, b) => b.overall - a.overall || (a.playerId < b.playerId ? -1 : a.playerId > b.playerId ? 1 : 0),
   );
   const n = sorted.length;
   const k = draft.teamCount;
   const r = n % k;
-  const labels = new Map<string, string>();
   sorted.forEach((player, index) => {
     const rank = index + 1;
     labels.set(
@@ -288,6 +309,56 @@ export function draftSeedLabels(
     );
   });
   return labels;
+}
+
+/** Numbers of the teams that received a remainder player, ascending. */
+export function remainderTeamNumbers(draft: SeededDraftLike): number[] {
+  const labels = draftSeedLabels(draft);
+  return draft.teams
+    .filter((team) => team.players.some((player) => labels.get(player.playerId) === "Remainder"))
+    .map((team) => team.number)
+    .sort((a, b) => a - b);
+}
+
+export const PREVIEW_ID = "preview";
+
+/**
+ * Shapes an unsaved preview like a saved result so the result presentation
+ * (team cards, chips, export, print) can be reused. Team ids are synthetic.
+ */
+export function previewAsDraftResult(preview: DraftPreview): DraftResult {
+  return {
+    id: PREVIEW_ID,
+    createdAt: preview.generatedAt,
+    teamCount: preview.teamCount,
+    teams: preview.teams.map((team) => ({
+      id: `${PREVIEW_ID}-team-${team.number}`,
+      number: team.number,
+      totalStrength: team.totalStrength,
+      players: team.players,
+    })),
+  };
+}
+
+/** The save request for a preview: the shown teams, unchanged. */
+export function saveRequestOf(preview: DraftPreview): SaveDraftRequest {
+  return {
+    teamCount: preview.teamCount,
+    teams: preview.teams.map((team) => ({
+      number: team.number,
+      players: team.players.map((player) => ({
+        playerId: player.playerId,
+        seed: player.seed ?? 0,
+        attributes: player.attributes,
+      })),
+    })),
+  };
+}
+
+/** Export filename stem for an unsaved preview, from its generation time. */
+export function previewFilenameStemOf(generatedAt: string): string {
+  const digits = formatUtcDisplay(generatedAt).replace(/[-:]/g, "");
+  return `pitchdraft-preview-${digits.replace(" ", "-")}`;
 }
 
 interface DraftLike<TPlayer> {

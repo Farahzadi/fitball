@@ -4,6 +4,7 @@ import type { JSX } from "@solidjs/web";
 export interface LinkProps {
   href: string;
   class?: string;
+  "aria-current"?: "page";
   children: JSX.Element;
   /** Runs before navigation; call `event.stopPropagation()` to isolate from parents. */
   onClick?: (event: MouseEvent) => void;
@@ -25,6 +26,7 @@ export default function Link(props: LinkProps) {
     <a
       href={props.href}
       class={props.class}
+      aria-current={props["aria-current"]}
       onClick={(event) => {
         props.onClick?.(event);
         if (

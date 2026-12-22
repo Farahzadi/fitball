@@ -237,16 +237,16 @@ export default function PlayerDrawer(props: PlayerDrawerProps) {
       />
       <aside
         ref={panelRef}
-        class="absolute right-0 top-0 h-full w-[28rem] max-w-full overflow-y-auto border-l border-border-subtle bg-surface-card"
+        class="absolute right-0 top-0 h-dvh w-[28rem] max-w-full overflow-y-auto border-l border-border-subtle bg-surface-card"
       >
-        <header class="flex items-center justify-between gap-4 border-b border-border-subtle p-4">
+        <header class="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-border-subtle bg-surface-card p-4">
           <h2 id="player-drawer-title" class="text-lg font-semibold text-text-primary">
             {mode === "edit" ? "Edit Player" : "Create Player"}
           </h2>
           <button
             type="button"
             aria-label="Close"
-            class="text-text-secondary hover:text-text-primary"
+            class="tap-icon text-text-secondary hover:text-text-primary"
             onClick={() => props.onClose()}
           >
             ×
@@ -278,7 +278,7 @@ export default function PlayerDrawer(props: PlayerDrawerProps) {
               aria-describedby={
                 nameError() === null ? undefined : "player-drawer-name-error"
               }
-              class="rounded border border-border-subtle bg-surface-inset px-2 py-1 text-text-primary"
+              class="scroll-mb-24 rounded border border-border-subtle bg-surface-inset px-2 py-1 text-text-primary"
             />
             <Show when={nameError()}>
               {(message) => (
@@ -314,7 +314,7 @@ export default function PlayerDrawer(props: PlayerDrawerProps) {
                         updateRaw(meta.key, event.currentTarget.value)
                       }
                       aria-invalid={fieldInvalid(meta.key) ? "true" : "false"}
-                      class={`w-full accent-accent-mint ${
+                      class={`w-full scroll-mb-24 accent-accent-mint ${
                         fieldInvalid(meta.key)
                           ? "border-rating-danger"
                           : "border-border-subtle"
@@ -332,7 +332,7 @@ export default function PlayerDrawer(props: PlayerDrawerProps) {
                       aria-describedby={
                         fieldInvalid(meta.key) ? errorId : undefined
                       }
-                      class={`w-14 rounded border px-2 py-1 text-center text-text-primary ${
+                      class={`w-14 scroll-mb-24 rounded border px-2 py-1 text-center text-text-primary ${
                         fieldInvalid(meta.key)
                           ? "border-rating-danger"
                           : "border-border-subtle"

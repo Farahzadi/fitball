@@ -1,5 +1,5 @@
 import type { DraftPresentation, SnapshotPlayer } from "../types";
-import { filenameStemOf, teamLetter, teamName } from "./drafts";
+import { teamLetter, teamName } from "./drafts";
 import { roundHalfUp, weightedSum } from "./players";
 
 /**
@@ -198,7 +198,8 @@ export function draftCsvText(
 
 /**
  * Downloads the CSV with a UTF-8 BOM through a temporary object URL named
- * `pitchdraft-draft-NNN.csv` from the draft's title number; the URL is
+ * after the draft's filename stem (`pitchdraft-draft-NNN.csv` for saved
+ * drafts, `pitchdraft-preview-….csv` for unsaved previews); the URL is
  * revoked after the programmatic click. Throws when the draft has no
  * teams/players.
  */
@@ -211,7 +212,7 @@ export function downloadDraftCsv(
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = `${filenameStemOf(draft.titleNumber)}.csv`;
+  anchor.download = `${draft.filenameStem}.csv`;
   anchor.click();
   URL.revokeObjectURL(url);
 }

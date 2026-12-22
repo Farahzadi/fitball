@@ -96,7 +96,7 @@ describe("SeedBreakdown", () => {
     expect(text).toContain("PL-001 · Player 1 · 10.0");
     expect(text).toContain("PL-014 · Player 14 · 3.5");
     expect(text).toContain(
-      "Deterministic order: weighted overall descending, ties broken by internal ID ascending.",
+      "Ordered by weighted overall descending. Tied players are ordered at random when teams are generated, so they may land in either seed.",
     );
   });
 

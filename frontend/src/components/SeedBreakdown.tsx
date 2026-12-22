@@ -55,7 +55,7 @@ export default function SeedBreakdown(props: SeedBreakdownProps) {
       <h2 class="text-lg font-semibold text-text-primary">
         Pre-Draft Seed Breakdown
       </h2>
-      <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div class="mt-4 grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <For each={props.breakdown.complete}>
         {(tier) => (
           <TierPanel
@@ -92,8 +92,8 @@ export default function SeedBreakdown(props: SeedBreakdownProps) {
         })()}
       </p>
       <p class="mt-1 text-xs text-text-muted">
-        Deterministic order: weighted overall descending, ties broken by
-        internal ID ascending.
+        Ordered by weighted overall descending. Tied players are ordered at
+        random when teams are generated, so they may land in either seed.
       </p>
     </div>
   );

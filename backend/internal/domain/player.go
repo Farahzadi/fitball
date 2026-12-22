@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"fmt"
 	"math"
 	"strings"
 )
@@ -74,15 +73,7 @@ func ValidatePlayerInput(input PlayerInput) error {
 	if strings.TrimSpace(input.Name) == "" {
 		fields = append(fields, FieldError{Field: "name", Message: "name must not be blank."})
 	}
-	for _, attribute := range attributeDefinitions {
-		value := attribute.value(input.Attributes)
-		if value < 1 || value > 10 {
-			fields = append(fields, FieldError{
-				Field:   "attributes." + attribute.name,
-				Message: fmt.Sprintf("%s must be an integer between 1 and 10.", attribute.name),
-			})
-		}
-	}
+	fields = append(fields, ValidateAttributes(input.Attributes, "attributes.")...)
 	if len(fields) > 0 {
 		return &ValidationError{Fields: fields}
 	}

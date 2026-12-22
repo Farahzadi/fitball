@@ -63,11 +63,11 @@ export default function TeamCard(props: TeamCardProps) {
         BORDER_COLOR_CLASSES[props.team.colorToken],
       ].join(" ")}
     >
-      <div class="p-4">
+      <div class="min-w-0 p-4">
         <h3 class="text-base font-bold tracking-wide text-text-primary">
           {props.team.heading}
         </h3>
-        <p class="mt-1 text-sm text-text-secondary">
+        <p class="mt-1 flex flex-wrap gap-x-1 text-sm text-text-secondary">
           Total:{" "}
           <span class="font-semibold text-text-primary">
             {props.team.totalStrength.toFixed(1)}
@@ -106,7 +106,7 @@ export default function TeamCard(props: TeamCardProps) {
                 <span class="w-14 shrink-0 text-text-muted tabular-nums">
                   {displayIdFor()(player.playerId)}
                 </span>
-                <span class="min-w-0 flex-1 truncate text-text-primary">
+                <span class="min-w-0 flex-1 truncate text-text-primary" title={player.name}>
                   {player.name}
                 </span>
                 <span class="text-text-secondary tabular-nums">
