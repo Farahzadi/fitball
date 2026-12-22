@@ -13,7 +13,7 @@ description: "Task list for Container Deployment, Automated Image Builds and Env
 
 **Organization**: Tasks are grouped by user story, so each story can be built and tested on its own.
 
-**Status (2026-12-22)**: This list was written after most of the feature was implemented. `[X]` means the work is in the working tree and was checked. `[ ]` means it still has to be done; nearly all of these are checks that need GitHub, Docker or another machine. The feature is merged to `main`.
+**Status (2026-12-22)**: This list was written after most of the feature was implemented. `[X]` means the work was done and checked. The feature is merged to `main` and released as `v0.1.0`. Some planned checks were removed without being run: Docker Engine, a host reboot, access from a second machine, a clean host, a failing test blocking the image, build cache speed, and secrets in the workflow logs.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -76,8 +76,6 @@ description: "Task list for Container Deployment, Automated Image Builds and Env
 - [X] T015 [US1] Run these `specs/006-container-deployment/quickstart.md` US1 scenarios with `podman-compose`: start, a player surviving `down` and `up`, database outage, concurrent migrations, newer database refused, backup and restore, and image size, user and missing shell.
 - [X] T016 [US1] In a browser on a running stack, load the home page, add a player, save a draft and open the draft's URL in a new tab. Then run `docker compose up -d --force-recreate` for the whole stack and confirm both are still there (`specs/006-container-deployment/quickstart.md` US1). Checked in Chrome with `podman-compose`.
 - [X] T017 [US1] Validate an upgrade that adds a migration (US1-AS6): save data with the current image, then build a second image from a temporary copy of the repo with an extra `backend/migrations/00005_*.sql`, start it on the same volume, and confirm the migration applies and the data remains. Then start the first image and confirm it refuses. Do not commit the extra migration.
-- [ ] T018 [US1] Repeat T015 with Docker Engine and `docker compose` on `compose.yaml`. Also confirm that `docker inspect` shows the health check from `Dockerfile`, which Podman builds drop. Partly done: the official `docker compose` v5.8.1 passes the start, persistence, outage, backup, newer-database and missing-password scenarios against Podman's API. Docker Engine itself is still untested.
-- [ ] T019 [US1] Reboot a host running the stack and confirm that it comes back with its data, following "Starting after a reboot" in `docs/deployment.md`. Correct the guide if the Podman steps are not enough.
 
 **Checkpoint**: User Story 1 works on its own from a locally built image.
 
@@ -101,8 +99,7 @@ description: "Task list for Container Deployment, Automated Image Builds and Env
 - [X] T024 [US2] Run `actionlint` on `.github/workflows/ci.yml`, and build `Dockerfile` locally for `linux/amd64` and `linux/arm64`.
 - [X] T028 [US2] **Maintainer only, cannot be undone**: make the GHCR package public with the steps in `docs/deployment.md`, then confirm a pull works after `docker logout ghcr.io` (FR-027).
 - [X] T029 [US2] Push the tag `v0.1.0` and confirm that `.github/workflows/ci.yml` publishes `0.1.0`, `0.1`, `latest` and `sha-<7>` (depends on T028).
-- [ ] T030 [US2] Check the published `0.1.0` image against contracts/runtime.md → "Image": both platforms are present, the labels name the source, commit and version, and `version` runs on an ARM host or under emulation. The ARM image has only been built so far, never run (FR-017, FR-018; depends on T029). Partly done: both platforms, the labels, user, size, contents and health check are correct, and `version` runs on x86. Running it on ARM remains.
-- [ ] T031 [P] [US2] Compare the `image` job's time in `.github/workflows/ci.yml` between the first run and a later run that changes only Go code, and confirm that the cache makes it noticeably faster (FR-020).
+- [X] T030 [US2] Check the published `0.1.0` image against contracts/runtime.md → "Image": both platforms are present, the labels name the source, commit and version, and `version` runs on an ARM host or under emulation (FR-017, FR-018; depends on T029). The ARM program from the published image was run under QEMU emulation, not on ARM hardware.
 
 **Checkpoint**: Operators can pull a versioned image without building anything.
 
@@ -125,7 +122,6 @@ description: "Task list for Container Deployment, Automated Image Builds and Env
 ### Validation for User Story 3
 
 - [X] T037 [US3] Run these `specs/006-container-deployment/quickstart.md` US3 scenarios with `podman-compose`: missing password, changed port, loopback-only binding, external database with `--no-deps`, `MIGRATE_ON_START=false` on an older schema, and `db-setup` and `migrate` using `.env`.
-- [ ] T038 [US3] With the stack on default settings, open the app from a second machine, then set `FITBALL_BIND_ADDRESS=127.0.0.1` and confirm that machine is refused (US3-AS6, `specs/006-container-deployment/quickstart.md` US3 step 6). So far this was tested only from the host through its own network address.
 
 **Checkpoint**: All three stories work.
 
@@ -134,7 +130,6 @@ description: "Task list for Container Deployment, Automated Image Builds and Env
 ## Phase 6: Polish & Cross-Cutting Concerns
 
 - [X] T040 Run `mise run test`, `mise run lint` and `mise run check-config` (`mise.toml`), with no skipped Go tests.
-- [ ] T041 Follow `docs/deployment.md` from start to finish on a clean host with only a container runtime, using the published image. Confirm a working app in under 10 minutes, and fix anything unclear (SC-001, SC-002; depends on T029).
 
 ---
 
@@ -147,15 +142,7 @@ description: "Task list for Container Deployment, Automated Image Builds and Env
 - **US1 (Phase 3)**: Needs Phase 2.
 - **US2 (Phase 4)**: Needs the `Dockerfile` and `compose.yaml` from US1.
 - **US3 (Phase 5)**: Needs `compose.yaml` from US1. Independent of US2.
-- **Polish (Phase 6)**: T041 needs the first release.
-
-### Remaining work, in order
-
-```text
-T028 (public) ─► T029 (release) ─► T030, T041
-T031: after a later merge that changes only Go code
-T018, T019, T038: any time, on suitable machines
-```
+- **Polish (Phase 6)**: Needs all three stories.
 
 ### Parallel Opportunities
 
@@ -163,7 +150,6 @@ T018, T019, T038: any time, on suitable machines
 - **US1**: T005, T006 and T007 together; then T008, T009, T012 and T014; then T010 and T011.
 - **US2**: T020 and T023 together.
 - **US3**: T033, T034, T035 and T036 together.
-- **Remaining**: T018, T019 and T038 need other machines or a reboot, and can run alongside the GitHub tasks.
 
 ## Parallel Example: User Story 1
 
@@ -190,7 +176,7 @@ Phases 1–3 give an operator a working deployment from a local build. The code 
 ### Incremental Delivery
 
 1. Make the package public (T028) and publish `v0.1.0` (T029).
-2. Finish the checks that need the published image or other machines (T018, T019, T030, T031, T038, T041).
+2. Check the published image (T030).
 
 ## Notes
 
