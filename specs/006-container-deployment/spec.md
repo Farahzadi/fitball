@@ -20,6 +20,14 @@ This feature makes Fitball something an operator can deploy by pulling a ready-m
 
 The people this serves are the **operator** (whoever deploys and runs a Fitball instance for a group) and the **maintainer** (whoever changes the code and ships new versions). Players and organizers using the app see no change in behavior.
 
+## Clarifications
+
+### Session 2026-12-22
+
+- Q: When an operator starts the stack with default settings, should the app be reachable from other machines on the network, or only from the host itself? → A: Reachable from the network by default; the docs warn that there is no login, and a setting in `.env` can restrict it to the host.
+- Q: Should the published application image be public, so anyone can pull it without logging in, or private, so each operator needs registry access first? → A: Public; anyone can pull without logging in, and the docs cover the one-time visibility change for the maintainer.
+- Q: If an operator rolls back to an older image after a newer version has already updated the database, should the older app refuse to start or run anyway? → A: Refuse to start, with an error naming both versions; the operator restores the pre-upgrade backup before running the older version. (Changed during plan review; the first answer was to start anyway with a warning.)
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Run the Whole App on a Fresh Host from a Container Stack (Priority: P1)
@@ -56,7 +64,7 @@ The maintainer pushes changes to GitHub. For every pull request, the repository'
 3. **Given** the maintainer pushes a release tag in the form `vMAJOR.MINOR.PATCH`, **When** the automation finishes, **Then** an image is published tagged with the full version, the `MAJOR.MINOR` version, and `latest`.
 4. **Given** the tests fail or the image fails to build, **When** the automation runs on the main branch or a release tag, **Then** no image is published and the run is marked failed.
 5. **Given** a published image, **When** an operator inspects it, **Then** they can tell which source commit and version it was built from.
-6. **Given** a published image, **When** an operator on either a standard 64-bit x86 host or a 64-bit ARM host pulls it, **Then** it runs on their host.
+6. **Given** a published image, **When** an operator on either a standard 64-bit x86 host or a 64-bit ARM host pulls it without logging in to the registry, **Then** the pull succeeds and it runs on their host.
 
 ---
 
@@ -75,6 +83,7 @@ The operator (and the maintainer during local development) keeps all settings in
 3. **Given** a `.env` with a changed exposed port, **When** the stack starts, **Then** the app is reachable on that port.
 4. **Given** a `.env` missing a required setting (such as the database password), **When** the stack starts, **Then** startup stops with a message naming the missing setting instead of starting with an empty or default secret.
 5. **Given** a maintainer running the app locally without containers, **When** a `.env` exists in the project root, **Then** the same settings file can be used for the local development workflow.
+6. **Given** a `.env` with default network settings, **When** the stack starts, **Then** the app is reachable from another machine on the same network; **and Given** the bind address is set to the host's loopback address, **Then** it is reachable only from the host itself.
 
 ---
 
@@ -82,6 +91,7 @@ The operator (and the maintainer during local development) keeps all settings in
 
 - **Database not ready yet**: on first start the database may take several seconds to accept connections. The app waits for it (with retries up to a bounded time) instead of crashing immediately; if the database never becomes available, the app exits with a clear error and the runtime restarts it.
 - **Migration fails**: if a migration cannot be applied, the app does not start serving requests with a half-migrated schema; it exits with an error that names the failing migration.
+- **Rollback to an older image**: if the database was already updated by a newer version, the older app refuses to start and logs an error saying the database is newer than the image. It changes nothing in the database. To go back, the operator restores the backup taken before the upgrade and then starts the older image.
 - **Two app instances start at once** against the same database: migrations must not be applied twice or corrupt the schema.
 - **Port already in use** on the host: the stack fails to start with the runtime's port-conflict message; the operator changes the port in `.env`.
 - **Using an external database** instead of the bundled one: the operator can point the app at an existing database through `.env` and run only the app container.
@@ -110,6 +120,7 @@ The operator (and the maintainer during local development) keeps all settings in
 - **FR-011**: The stack definition MUST start the application only after the database is accepting connections, and MUST restart the application and database automatically if they stop unexpectedly.
 - **FR-012**: The stack definition MUST be able to run either from a locally built image or from a published image chosen by name and tag in `.env`.
 - **FR-013**: The operator MUST be able to run the application image against an external database (not the bundled one) by setting the database connection in `.env`.
+- **FR-028**: When the database schema is newer than the image supports, the application MUST NOT change the schema or serve requests, and MUST exit with an error that names both the database's schema version and the newest version the image knows.
 
 **Automated image builds**
 
@@ -120,18 +131,19 @@ The operator (and the maintainer during local development) keeps all settings in
 - **FR-018**: Published images MUST run on both 64-bit x86 and 64-bit ARM hosts.
 - **FR-019**: Publishing MUST use the repository's built-in automation credentials with only the permissions needed to publish packages; no long-lived personal secrets may be stored in the repository, and runs triggered from forks MUST NOT publish.
 - **FR-020**: The automation SHOULD reuse build results between runs so a build that changes only application code finishes noticeably faster than a cold build.
+- **FR-027**: Published images MUST be publicly pullable without registry credentials. If the registry creates the package as private, the maintainer makes it public once after the first publish.
 
 **Environment file**
 
 - **FR-021**: The repository MUST include a committed example environment file that lists every setting read by the application and the stack, each with a one-line explanation and either a safe default or a clear "required" marker.
 - **FR-022**: The real `.env` file MUST be excluded from version control and from the image build context, so its contents can never be committed or baked into an image.
-- **FR-023**: The stack MUST read its settings from `.env` in the project root, including at least: database name, database user, database password, the host port the app is exposed on, and the image name/tag to run.
+- **FR-023**: The stack MUST read its settings from `.env` in the project root, including at least: database name, database user, database password, the host port the app is exposed on, the host address it is bound to, and the image name/tag to run. The bind address MUST default to all of the host's network interfaces, and the operator MUST be able to restrict the app to the host itself by changing it.
 - **FR-024**: The application MUST refuse to start, with a message naming the missing setting, when a required setting (such as the database connection or password) is absent, rather than falling back to an empty or built-in secret.
 - **FR-025**: The local development workflow (running the app without containers) MUST be able to use the same `.env` file for its settings.
 
 **Documentation**
 
-- **FR-026**: The project MUST include deployment instructions covering: prerequisites, creating `.env` from the example, starting and stopping the stack, upgrading to a new image version, using an external database, where the data lives and how to back it up, and how releases are tagged to produce versioned images.
+- **FR-026**: The project MUST include deployment instructions covering: prerequisites, creating `.env` from the example, starting and stopping the stack, upgrading to a new image version (including taking a backup first), rolling back to an older version by restoring the pre-upgrade backup, using an external database, where the data lives and how to back it up, how releases are tagged to produce versioned images, and the maintainer's one-time step to make the published image public. The instructions and the example environment file MUST warn that the app has no login and is reachable from the network by default, and MUST show how to restrict it to the host.
 
 ### Key Entities
 
@@ -149,7 +161,7 @@ The operator (and the maintainer during local development) keeps all settings in
 - **SC-001**: An operator who has never seen the project can go from an empty host (with only a container runtime) to a working Fitball instance in a browser in under 10 minutes by following the deployment instructions.
 - **SC-002**: Starting the stack takes one command after `.env` is created, and the app is reachable within 2 minutes of that command on a typical small server.
 - **SC-003**: 100% of saved data (players, drafts, match results) survives stopping, restarting and re-creating the stack, and upgrading to a newer image version.
-- **SC-004**: Every merge to the main branch and every release tag results in a published, pullable image within 15 minutes, with no manual steps.
+- **SC-004**: Every merge to the main branch and every release tag results in a published, pullable image within 15 minutes, with no manual steps after the one-time change that makes the package public.
 - **SC-005**: No pull request, failed test run or fork can publish an image (0 images published from such runs).
 - **SC-006**: Every setting the app reads appears in the example environment file (0 undocumented settings).
 - **SC-007**: No password or `.env` contents appear in the repository history, the published images or the build logs.
@@ -158,11 +170,11 @@ The operator (and the maintainer during local development) keeps all settings in
 ## Assumptions
 
 - **Single image, single port**: the API server already serves the built web app, so one application image serving both is the target; there is no separate web server container.
-- **Registry**: images are published to the GitHub Container Registry under the project's repository owner, since the code is hosted on GitHub and that registry works with the repository's built-in automation credentials. Visibility (public or private) follows the repository's setting.
+- **Registry**: images are published to the GitHub Container Registry under the project's repository owner, since the code is hosted on GitHub and that registry works with the repository's built-in automation credentials. The image is public, whatever the repository's own visibility.
 - **Database**: the bundled database in the stack is the same database product and major version already used in development. Operators who prefer a managed database use the external-database option.
 - **Deployment target**: a single host running a container runtime with a stack/compose tool. Orchestrators (Kubernetes, Nomad, etc.), TLS termination, domain names, reverse proxies and automatic deployment to a specific server are out of scope; the app is exposed over plain HTTP on a configurable port, and operators put their own proxy in front if they need HTTPS.
 - **Migrations at startup**: migrations run as part of application startup (not as a separate manual step), using the migration mechanism that already exists in the project.
-- **No authentication changes**: the app has no login today and this feature does not add one; operators who expose it publicly do so at their own discretion.
+- **No authentication changes**: the app has no login today and this feature does not add one; the stack is reachable from the network by default, so anyone who can reach the port can change data. Operators who need to limit access restrict the bind address or put their own access control in front.
 - **Release process**: versions are created by the maintainer pushing a `vMAJOR.MINOR.PATCH` git tag; automatic version bumping and changelog generation are out of scope.
 - **Platforms**: 64-bit x86 and 64-bit ARM cover typical cloud servers, home servers and single-board computers; other architectures are out of scope.
 - **Existing settings**: the app currently reads the database connection, listen address and static files location from environment variables; these keep working and gain container-friendly defaults.

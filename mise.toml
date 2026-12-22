@@ -4,6 +4,11 @@ min_version = "2026.12.7"
 go = "1.27.5"
 node = "26.15.0"
 
+# Optional settings file shared with compose.yaml. Its values replace variables
+# already exported in the shell.
+[env]
+_.file = ".env"
+
 [tasks.install]
 description = "Download backend modules and install locked frontend dependencies"
 run = [
@@ -53,7 +58,7 @@ description = "Reset an explicitly named local development or test database"
 run = "sh scripts/db-reset.sh"
 
 [tasks.migrate]
-description = "Apply pending database migrations to DATABASE_URL"
+description = "Apply pending migrations to the database configured in .env"
 run = "go -C backend run ./cmd/migrate up"
 
 [tasks.lint]
@@ -63,3 +68,7 @@ run = [
   "go -C backend vet ./...",
   "npm --prefix frontend run lint",
 ]
+
+[tasks.check-config]
+description = "Check that .env.example and the Dockerfile match the rest of the project"
+run = "sh scripts/check-config.sh"

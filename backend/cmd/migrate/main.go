@@ -10,30 +10,19 @@ import (
 	"os/signal"
 	"syscall"
 
+	"fitball/internal/config"
+	"fitball/internal/migrate"
+	"fitball/internal/store"
 	"fitball/migrations"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 )
 
-type migrationConfig struct {
-	command     string
-	databaseURL string
-}
-
-func loadMigrationConfig(args []string) (migrationConfig, error) {
-	if len(args) != 1 || (args[0] != "up" && args[0] != "down") {
-		return migrationConfig{}, errors.New("usage: migrate up|down")
-	}
-	databaseURL := os.Getenv("DATABASE_URL")
-	if databaseURL == "" {
-		return migrationConfig{}, errors.New("DATABASE_URL is required")
-	}
-	return migrationConfig{command: args[0], databaseURL: databaseURL}, nil
-}
-
 func run(args []string) error {
-	cfg, err := loadMigrationConfig(args)
+	if len(args) != 1 || (args[0] != "up" && args[0] != "down") {
+		return errors.New("usage: migrate up|down")
+	}
+	cfg, err := config.Load(os.Getenv)
 	if err != nil {
 		return err
 	}
@@ -41,28 +30,33 @@ func run(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	db, err := sql.Open("pgx", cfg.databaseURL)
+	database, err := store.OpenWithRetry(ctx, cfg.DatabaseURL, cfg.DatabaseTarget(), cfg.DBConnectTimeout)
 	if err != nil {
-		return fmt.Errorf("open database: %w", err)
+		return err
 	}
-	defer db.Close()
-	if err := db.PingContext(ctx); err != nil {
-		return fmt.Errorf("connect to database: %w", err)
-	}
+	defer database.Close()
 
+	if args[0] == "down" {
+		return down(ctx, database.DB())
+	}
+	result, err := migrate.Up(ctx, database.DB())
+	if err != nil {
+		return err
+	}
+	for _, name := range result.Applied {
+		log.Printf("applied %s", name)
+	}
+	log.Printf("%d applied, now at version %d", len(result.Applied), result.DBVersion)
+	return nil
+}
+
+func down(ctx context.Context, db *sql.DB) error {
 	goose.SetBaseFS(migrations.FS)
 	if err := goose.SetDialect("postgres"); err != nil {
 		return fmt.Errorf("configure goose: %w", err)
 	}
-
-	switch cfg.command {
-	case "up":
-		err = goose.UpContext(ctx, db, ".")
-	case "down":
-		err = goose.DownContext(ctx, db, ".")
-	}
-	if err != nil {
-		return fmt.Errorf("run migration %s: %w", cfg.command, err)
+	if err := goose.DownContext(ctx, db, "."); err != nil {
+		return fmt.Errorf("run migration down: %w", err)
 	}
 	return nil
 }

@@ -1,0 +1,25 @@
+# Secrets
+.env
+.env.*
+
+# Dependencies and build output
+**/node_modules
+**/coverage
+**/*.log
+frontend/dist
+backend/bin
+
+# Not needed to build the image
+.git
+.github
+.claude
+.opencode
+.specify
+docs
+scripts
+specs
+compose.yaml
+Dockerfile
+.dockerignore
+*.md
+mise.toml

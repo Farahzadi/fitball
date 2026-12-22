@@ -4,6 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
+	"strings"
+	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -23,6 +26,56 @@ func Open(ctx context.Context, databaseURL string) (*Postgres, error) {
 		return nil, fmt.Errorf("ping postgres: %w", err)
 	}
 	return &Postgres{db: db}, nil
+}
+
+const (
+	retryInitialDelay = 250 * time.Millisecond
+	retryMaxDelay     = 5 * time.Second
+	pingTimeout       = 5 * time.Second
+)
+
+// OpenWithRetry waits up to timeout for the database to accept connections.
+// target names the database in log lines and must not contain a password.
+func OpenWithRetry(ctx context.Context, databaseURL, target string, timeout time.Duration) (*Postgres, error) {
+	db, err := sql.Open("pgx", databaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("open postgres: %w", err)
+	}
+	if err := waitForPing(ctx, db.PingContext, target, timeout); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return &Postgres{db: db}, nil
+}
+
+func waitForPing(ctx context.Context, ping func(context.Context) error, target string, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	delay := retryInitialDelay
+	for attempt := 1; ; attempt++ {
+		// Bound each attempt so that one unanswered connection cannot use up the
+		// whole wait.
+		pingCtx, cancel := context.WithTimeout(ctx, min(pingTimeout, time.Until(deadline)))
+		err := ping(pingCtx)
+		cancel()
+		if err == nil {
+			log.Printf("database %s reachable", target)
+			return nil
+		}
+		if ctx.Err() != nil {
+			return fmt.Errorf("stopped while waiting for database %s: %w", target, ctx.Err())
+		}
+		// pgx spreads connection errors over several lines.
+		log.Printf("waiting for database %s (attempt %d): %s", target, attempt, strings.Join(strings.Fields(err.Error()), " "))
+		if time.Until(deadline) <= delay {
+			return fmt.Errorf("database not reachable after %s: %w", timeout, err)
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("stopped while waiting for database %s: %w", target, ctx.Err())
+		case <-time.After(delay):
+		}
+		delay = min(delay*2, retryMaxDelay)
+	}
 }
 
 func (p *Postgres) Ping(ctx context.Context) error {

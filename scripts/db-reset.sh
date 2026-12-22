@@ -1,8 +1,11 @@
 #!/bin/sh
 set -eu
 
-DEFAULT_DEV_URL='postgres://postgres:postgres@localhost:5432/fitball?sslmode=disable'
-DEFAULT_TEST_URL='postgres://postgres:postgres@localhost:5432/fitball_test?sslmode=disable'
+# Same settings as the server. The password is not URL-escaped here, so if it has
+# special characters, set DATABASE_URL and TEST_DATABASE_URL instead.
+SERVER_URL=postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@${POSTGRES_HOST:-localhost}:${POSTGRES_PORT:-5432}
+DEFAULT_DEV_URL=$SERVER_URL/fitball?sslmode=${POSTGRES_SSLMODE:-disable}
+DEFAULT_TEST_URL=$SERVER_URL/fitball_test?sslmode=${POSTGRES_SSLMODE:-disable}
 TARGET=${1:-fitball}
 
 if [ "$#" -gt 1 ]; then
