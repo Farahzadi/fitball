@@ -281,3 +281,22 @@ export interface MatchSession {
   mostLosses: string[];
   topScorers: TopScorer[];
 }
+
+export type AuthRole = "admin" | "viewer";
+
+export interface AuthState {
+  role: AuthRole;
+  restricted: boolean;
+  canManage: boolean;
+  canToggleAttendance: boolean;
+}
+
+export interface AttendanceEntry {
+  playerId: string;
+  markedAt: string;
+}
+
+export interface AttendanceState {
+  presentPlayerIds: string[];
+  entries: AttendanceEntry[];
+}

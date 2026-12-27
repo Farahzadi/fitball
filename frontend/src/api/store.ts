@@ -1,5 +1,7 @@
 import { createSignal } from "solid-js";
 import type { DraftHistoryEntry, Player, StoreStatus } from "../types";
+import { refreshAttendance } from "./attendance";
+import { initAuth } from "./auth";
 import { listDraftHistory, listPlayers } from "./client";
 
 const [players, setPlayers] = createSignal<Player[] | null>(null);
@@ -19,7 +21,12 @@ export {
 };
 
 export async function initStore(): Promise<void> {
-  await Promise.allSettled([refreshPlayers(), refreshDrafts()]);
+  await Promise.allSettled([
+    initAuth(),
+    refreshPlayers(),
+    refreshDrafts(),
+    refreshAttendance(),
+  ]);
 }
 
 export async function refreshPlayers(): Promise<void> {

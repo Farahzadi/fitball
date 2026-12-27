@@ -4,6 +4,8 @@ import {
   createSignal,
   Show,
 } from "solid-js";
+import { presentPlayerIds } from "../api/attendance";
+import { canManage } from "../api/auth";
 import {
   ApiClientError,
   getTeamCount,
@@ -102,6 +104,10 @@ export default function GeneratePage() {
   const pool = createMemo(() => players() ?? []);
   // Display IDs and roster order come from the whole pool.
   const poolPresentations = createMemo(() => buildPlayerPresentations(pool()));
+  const presentInPool = createMemo(() => {
+    const known = new Set(pool().map((p) => p.id));
+    return presentPlayerIds().filter((id) => known.has(id));
+  });
   // Only selected players that are still in the pool count (FR-007/FR-010).
   const presentations = createMemo(() => {
     const selected = selectedIds();
@@ -425,6 +431,16 @@ export default function GeneratePage() {
     <section class="flex flex-col gap-6">
       <h1 class="text-2xl font-semibold text-text-primary">Draft Builder</h1>
 
+      <Show when={!canManage()}>
+        <p
+          role="status"
+          class="rounded-lg border border-border-subtle bg-surface-card px-4 py-2 text-sm text-text-secondary"
+        >
+          Read-only mode: only authorized admins can generate teams, save
+          drafts, or change the default team count.
+        </p>
+      </Show>
+
       <Show when={error()}>
         {(message) => <p role="alert" class="text-sm text-error-text">{message()}</p>}
       </Show>
@@ -461,7 +477,7 @@ export default function GeneratePage() {
               min="2"
               max={playerCount()}
               step="1"
-              disabled={playerCount() < 2}
+              disabled={!canManage() || playerCount() < 2}
               value={countInput()}
               onInput={(event) => setCountInput(event.currentTarget.value)}
               class="w-full rounded-l-lg border border-border-subtle bg-surface-inset px-3 py-2 text-text-primary disabled:opacity-50"
@@ -470,7 +486,7 @@ export default function GeneratePage() {
               <button
                 type="button"
                 aria-label="Increase team count"
-                disabled={playerCount() < 2 || atTeamMax()}
+                disabled={!canManage() || playerCount() < 2 || atTeamMax()}
                 onClick={() => stepCount(1)}
                 class="rounded-tr-lg border border-l-0 border-border-subtle bg-surface-card px-2 text-text-secondary disabled:opacity-50"
               >
@@ -479,7 +495,7 @@ export default function GeneratePage() {
               <button
                 type="button"
                 aria-label="Decrease team count"
-                disabled={playerCount() < 2 || atTeamMin()}
+                disabled={!canManage() || playerCount() < 2 || atTeamMin()}
                 onClick={() => stepCount(-1)}
                 class="rounded-br-lg border border-l-0 border-t-0 border-border-subtle bg-surface-card px-2 text-text-secondary disabled:opacity-50"
               >
@@ -517,6 +533,9 @@ export default function GeneratePage() {
             onToggle={togglePlayer}
             onSelectAll={() => selectAll(pool().map((player) => player.id))}
             onClear={clearSelection}
+            presentCount={presentInPool().length}
+            onSelectPresent={() => selectAll(presentInPool())}
+            disabled={!canManage()}
           />
 
           <h3 class="mt-5 text-sm font-semibold text-text-primary">
@@ -531,7 +550,7 @@ export default function GeneratePage() {
 
           <button
             type="button"
-            disabled={generating() || playerCount() < 2}
+            disabled={!canManage() || generating() || playerCount() < 2}
             onClick={() => void generate()}
             class="mt-6 w-full rounded-lg bg-accent-mint px-4 py-3 font-semibold text-accent-on-mint disabled:cursor-not-allowed disabled:opacity-50"
           >
@@ -547,7 +566,7 @@ export default function GeneratePage() {
           </Show>
           <button
             type="button"
-            disabled={savingDefault() || playerCount() < 2}
+            disabled={!canManage() || savingDefault() || playerCount() < 2}
             onClick={() => void saveDefault()}
             class="mt-3 rounded-lg border border-border-strong px-4 py-2 text-sm text-text-secondary hover:text-text-primary disabled:opacity-50"
           >
@@ -638,14 +657,16 @@ export default function GeneratePage() {
                   : ""}
               </span>
               <div class="no-print ml-auto flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={saving() || savedDraft() !== null}
-                  onClick={() => void save()}
-                  class="rounded-lg bg-accent-mint px-3 py-1.5 text-sm font-semibold text-accent-on-mint disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {saveLabel()}
-                </button>
+                <Show when={canManage()}>
+                  <button
+                    type="button"
+                    disabled={saving() || savedDraft() !== null}
+                    onClick={() => void save()}
+                    class="rounded-lg bg-accent-mint px-3 py-1.5 text-sm font-semibold text-accent-on-mint disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {saveLabel()}
+                  </button>
+                </Show>
                 <button
                   type="button"
                   onClick={exportDraft}

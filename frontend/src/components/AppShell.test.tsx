@@ -5,6 +5,8 @@ import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
 import AppShell from "./AppShell";
 import * as storeMock from "../api/store";
+import { resetAuthForTest, setAuthStateForTest } from "../api/auth";
+import { setAttendanceForTest } from "../api/attendance";
 import type { DraftHistoryEntry, Player } from "../types";
 
 vi.mock("@solidjs/router", async (importOriginal) => {
@@ -127,6 +129,8 @@ function link(href: string): HTMLAnchorElement | null {
 beforeEach(() => {
   routerState.pathname = "/";
   setStore({ players: null, drafts: null });
+  resetAuthForTest();
+  setAttendanceForTest(null);
 });
 
 afterEach(() => {
@@ -170,13 +174,33 @@ describe("brand and context pills", () => {
     expect(container?.textContent).toContain("DRAFT: —");
     expect(container?.textContent).not.toContain("DRAFT: No saved drafts");
   });
+  it("shows Read-Only Viewer or Admin Access pill when restricted", () => {
+    setAuthStateForTest({
+      role: "viewer",
+      restricted: true,
+      canManage: false,
+      canToggleAttendance: true,
+    });
+    renderShell();
+    expect(container?.textContent).toContain("Read-Only Viewer");
+
+    setAuthStateForTest({
+      role: "admin",
+      restricted: true,
+      canManage: true,
+      canToggleAttendance: true,
+    });
+    flush();
+    expect(container?.textContent).toContain("Admin Access");
+  });
 });
 
 describe("tab navigation", () => {
-  it("renders the three tabs with labels", () => {
+  it("renders the four tabs with labels", () => {
     renderShell();
     const text = container?.textContent ?? "";
     expect(text).toContain("Player Pool");
+    expect(text).toContain("Attendance");
     expect(text).toContain("Draft Builder");
     expect(text).toContain("Draft History");
   });
@@ -284,16 +308,18 @@ describe("bottom tab bar", () => {
     );
   }
 
-  it("holds exactly three short-labelled links", () => {
+  it("holds four short-labelled links", () => {
     renderShell();
     const links = Array.from(bottomNav()?.querySelectorAll("a") ?? []);
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
       "/",
+      "/attendance",
       "/generate",
       "/history",
     ]);
     expect(links.map((a) => a.textContent?.trim())).toEqual([
       "Players",
+      "Attend",
       "Builder",
       "History",
     ]);

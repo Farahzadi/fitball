@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -33,19 +34,61 @@ var Keys = []string{
 	"STATIC_DIR",
 	"MIGRATE_ON_START",
 	"DB_CONNECT_TIMEOUT",
+	"TELEGRAM_BOT_TOKEN",
+	"TELEGRAM_BOT_USERNAME",
+	"TELEGRAM_WEBHOOK_SECRET",
+	"FITBALL_WEB_URL",
+	"ADMIN_TELEGRAM_USER_IDS",
 }
 
 var sslModes = []string{"disable", "allow", "prefer", "require", "verify-ca", "verify-full"}
 
 type Config struct {
 	// DatabaseURL contains the password. Log DatabaseTarget instead.
-	DatabaseURL      string
-	HTTPAddress      string
-	StaticDir        string
-	MigrateOnStart   bool
-	DBConnectTimeout time.Duration
+	DatabaseURL           string
+	HTTPAddress           string
+	StaticDir             string
+	MigrateOnStart        bool
+	DBConnectTimeout      time.Duration
+	TelegramBotToken      string
+	TelegramBotUsername   string
+	TelegramWebhookSecret string
+	FitballWebURL         string
+	AdminTelegramUserIDs  string
 
 	databaseTarget string
+}
+
+// ParseAdminUserIDs parses a comma-separated list of positive Telegram user IDs.
+func ParseAdminUserIDs(raw string) ([]int64, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, nil
+	}
+	parts := strings.Split(trimmed, ",")
+	seen := make(map[int64]bool, len(parts))
+	ids := make([]int64, 0, len(parts))
+	for _, part := range parts {
+		token := strings.TrimSpace(part)
+		if token == "" {
+			continue
+		}
+		id, err := strconv.ParseInt(token, 10, 64)
+		if err != nil || id <= 0 {
+			return nil, errors.New("ADMIN_TELEGRAM_USER_IDS must be a comma-separated list of positive Telegram user IDs")
+		}
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
+}
+
+// AdminUserIDs returns the parsed authorized admin Telegram user IDs.
+func (c Config) AdminUserIDs() []int64 {
+	ids, _ := ParseAdminUserIDs(c.AdminTelegramUserIDs)
+	return ids
 }
 
 // DatabaseTarget returns host:port/dbname, which is safe to log.
@@ -79,6 +122,14 @@ func Load(getenv func(string) string) (Config, error) {
 		if err != nil || cfg.DBConnectTimeout <= 0 {
 			return Config{}, errors.New("DB_CONNECT_TIMEOUT must be a positive duration such as 60s")
 		}
+	}
+	cfg.TelegramBotToken = strings.TrimSpace(getenv("TELEGRAM_BOT_TOKEN"))
+	cfg.TelegramBotUsername = strings.TrimSpace(getenv("TELEGRAM_BOT_USERNAME"))
+	cfg.TelegramWebhookSecret = strings.TrimSpace(getenv("TELEGRAM_WEBHOOK_SECRET"))
+	cfg.FitballWebURL = strings.TrimRight(strings.TrimSpace(getenv("FITBALL_WEB_URL")), "/")
+	cfg.AdminTelegramUserIDs = strings.TrimSpace(getenv("ADMIN_TELEGRAM_USER_IDS"))
+	if _, err := ParseAdminUserIDs(cfg.AdminTelegramUserIDs); err != nil {
+		return Config{}, err
 	}
 	return cfg, nil
 }

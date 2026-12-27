@@ -14,19 +14,29 @@ import (
 )
 
 type API struct {
-	store    playerStore
-	drafts   draftStore
-	matches  matchStore
-	settings settingsStore
-	newRNG   func() *rand.Rand
-	now      func() time.Time
+	store      playerStore
+	drafts     draftStore
+	matches    matchStore
+	settings   settingsStore
+	attendance attendanceStore
+	auth       authPolicy
+	newRNG     func() *rand.Rand
+	now        func() time.Time
 }
 
 func NewRouter(database *store.Postgres) http.Handler {
-	return newRouter(database)
+	return newRouterWithAuth(database, AuthConfig{})
+}
+
+func NewRouterWithAuth(database *store.Postgres, auth AuthConfig) http.Handler {
+	return newRouterWithAuth(database, auth)
 }
 
 func newRouter(playerStore playerStore) http.Handler {
+	return newRouterWithAuth(playerStore, AuthConfig{})
+}
+
+func newRouterWithAuth(playerStore playerStore, auth AuthConfig) http.Handler {
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
 	router.Use(middleware.Logger)
@@ -34,7 +44,12 @@ func newRouter(playerStore playerStore) http.Handler {
 	router.Use(middleware.Timeout(30 * time.Second))
 	router.Use(jsonRequestPolicy)
 
-	api := &API{store: playerStore, newRNG: newDraftRNG, now: time.Now}
+	api := &API{
+		store:  playerStore,
+		auth:   newAuthPolicy(auth),
+		newRNG: newDraftRNG,
+		now:    time.Now,
+	}
 	if drafts, ok := playerStore.(draftStore); ok {
 		api.drafts = drafts
 	}
@@ -44,10 +59,15 @@ func newRouter(playerStore playerStore) http.Handler {
 	if settings, ok := playerStore.(settingsStore); ok {
 		api.settings = settings
 	}
+	if attendance, ok := playerStore.(attendanceStore); ok {
+		api.attendance = attendance
+	}
 	router.Route("/api/v1", func(router chi.Router) {
+		router.Get("/auth/me", api.getAuthMe)
 		router.Route("/players", api.registerPlayerRoutes)
 		router.Route("/drafts", api.registerDraftRoutes)
 		router.Route("/settings/team-count", api.registerSettingsRoutes)
+		router.Route("/attendance", api.registerAttendanceRoutes)
 	})
 	router.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
 		WriteError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Method not allowed.")
@@ -92,25 +112,31 @@ func jsonRequestPolicy(next http.Handler) http.Handler {
 }
 
 func (api *API) registerPlayerRoutes(router chi.Router) {
-	router.Post("/", api.createPlayer)
 	router.Get("/", api.listPlayers)
-	router.Put("/{playerId}", api.updatePlayer)
+	router.With(api.requireAdmin).Post("/", api.createPlayer)
+	router.With(api.requireAdmin).Put("/{playerId}", api.updatePlayer)
 }
 
 func (api *API) registerDraftRoutes(router chi.Router) {
-	router.Post("/", api.saveDraft)
-	router.Post("/preview", api.previewDraft)
+	router.With(api.requireAdmin).Post("/", api.saveDraft)
+	router.With(api.requireAdmin).Post("/preview", api.previewDraft)
 	router.Get("/", api.listDrafts)
 	router.Get("/{draftId}", api.getDraft)
 	router.Route("/{draftId}/matches", func(router chi.Router) {
 		router.Get("/", api.listMatches)
-		router.Post("/", api.createMatch)
-		router.Put("/{matchId}", api.replaceMatch)
-		router.Delete("/{matchId}", api.deleteMatch)
+		router.With(api.requireAdmin).Post("/", api.createMatch)
+		router.With(api.requireAdmin).Put("/{matchId}", api.replaceMatch)
+		router.With(api.requireAdmin).Delete("/{matchId}", api.deleteMatch)
 	})
 }
 
 func (api *API) registerSettingsRoutes(router chi.Router) {
 	router.Get("/", api.getTeamCount)
-	router.Put("/", api.updateTeamCount)
+	router.With(api.requireAdmin).Put("/", api.updateTeamCount)
+}
+
+func (api *API) registerAttendanceRoutes(router chi.Router) {
+	router.Get("/", api.getAttendance)
+	router.Put("/{playerId}", api.setPlayerAttendance)
+	router.With(api.requireAdmin).Delete("/", api.clearAttendance)
 }
