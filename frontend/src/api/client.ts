@@ -1,6 +1,8 @@
 import type {
   ApiErrorEnvelope,
   ApiFieldError,
+  AttendanceState,
+  AuthState,
   DraftHistoryEntry,
   DraftHistoryResponse,
   DraftResult,
@@ -17,6 +19,16 @@ import type {
 } from "../types";
 
 const API_BASE = "/api/v1";
+
+function telegramInitData(): string {
+  if (typeof window === "undefined") {
+    return "";
+  }
+  const tg = (
+    window as { Telegram?: { WebApp?: { initData?: unknown } } }
+  ).Telegram;
+  return typeof tg?.WebApp?.initData === "string" ? tg.WebApp.initData : "";
+}
 
 export interface ApiRequestOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
@@ -127,6 +139,10 @@ export async function apiFetch<T>(
   const { body, headers: suppliedHeaders, ...init } = options;
   const headers = new Headers(suppliedHeaders);
   headers.set("Accept", "application/json");
+  const initData = telegramInitData();
+  if (initData !== "" && !headers.has("X-Telegram-Init-Data")) {
+    headers.set("X-Telegram-Init-Data", initData);
+  }
 
   let requestBody: BodyInit | undefined;
   if (body !== undefined) {
@@ -323,6 +339,42 @@ export function deleteMatch(
   options: PlayerRequestOptions = {},
 ): Promise<MatchSession> {
   return apiFetch<MatchSession>(matchesPath(draftId, matchId), {
+    ...options,
+    method: "DELETE",
+  });
+}
+
+export function getAuthMe(
+  options: PlayerRequestOptions = {},
+): Promise<AuthState> {
+  return apiFetch<AuthState>("/auth/me", options);
+}
+
+export function getAttendance(
+  options: PlayerRequestOptions = {},
+): Promise<AttendanceState> {
+  return apiFetch<AttendanceState>("/attendance", options);
+}
+
+export function setPlayerAttendance(
+  playerId: string,
+  present: boolean,
+  options: PlayerRequestOptions = {},
+): Promise<AttendanceState> {
+  return apiFetch<AttendanceState>(
+    `/attendance/${encodeURIComponent(playerId)}`,
+    {
+      ...options,
+      method: "PUT",
+      body: { present },
+    },
+  );
+}
+
+export function clearAttendance(
+  options: PlayerRequestOptions = {},
+): Promise<AttendanceState> {
+  return apiFetch<AttendanceState>("/attendance", {
     ...options,
     method: "DELETE",
   });

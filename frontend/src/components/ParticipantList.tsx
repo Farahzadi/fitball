@@ -8,6 +8,9 @@ export interface ParticipantListProps {
   onToggle: (playerId: string) => void;
   onSelectAll: () => void;
   onClear: () => void;
+  presentCount?: number;
+  onSelectPresent?: () => void;
+  disabled?: boolean;
 }
 
 /**
@@ -64,10 +67,20 @@ export default function ParticipantList(props: ParticipantListProps) {
             onInput={(event) => setSearch(event.currentTarget.value)}
             class="min-w-0 flex-1 rounded-lg border border-border-subtle bg-surface-inset px-3 py-1.5 text-sm text-text-primary placeholder:text-text-muted focus:border-accent-mint focus:outline-none"
           />
+          <Show when={props.onSelectPresent && (props.presentCount ?? 0) > 0}>
+            <button
+              type="button"
+              onClick={() => props.onSelectPresent?.()}
+              disabled={props.disabled}
+              class="rounded-lg border border-accent-mint px-2.5 py-1.5 text-xs font-medium text-accent-mint hover:bg-accent-soft disabled:opacity-50"
+            >
+              Use present ({props.presentCount})
+            </button>
+          </Show>
           <button
             type="button"
             onClick={() => props.onSelectAll()}
-            disabled={selectedCount() === props.players.length}
+            disabled={props.disabled || selectedCount() === props.players.length}
             class="rounded-lg border border-border-strong px-2.5 py-1.5 text-xs text-text-secondary hover:text-text-primary disabled:opacity-50"
           >
             Select all
@@ -75,7 +88,7 @@ export default function ParticipantList(props: ParticipantListProps) {
           <button
             type="button"
             onClick={() => props.onClear()}
-            disabled={selectedCount() === 0}
+            disabled={props.disabled || selectedCount() === 0}
             class="rounded-lg border border-border-strong px-2.5 py-1.5 text-xs text-text-secondary hover:text-text-primary disabled:opacity-50"
           >
             Clear selection
@@ -91,6 +104,7 @@ export default function ParticipantList(props: ParticipantListProps) {
                     type="checkbox"
                     data-player-id={player.id}
                     checked={props.selected.has(player.id)}
+                    disabled={props.disabled}
                     onChange={() => props.onToggle(player.id)}
                     class="accent-accent-mint"
                   />

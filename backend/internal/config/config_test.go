@@ -90,6 +90,7 @@ func TestLoadErrorsNameTheSettingWithoutItsValue(t *testing.T) {
 		{"bad boolean", "MIGRATE_ON_START", "hunter2", "MIGRATE_ON_START must be true or false"},
 		{"bad duration", "DB_CONNECT_TIMEOUT", "hunter2", "DB_CONNECT_TIMEOUT must be a positive duration such as 60s"},
 		{"negative duration", "DB_CONNECT_TIMEOUT", "-1s", "DB_CONNECT_TIMEOUT must be"},
+		{"bad admin user IDs", "ADMIN_TELEGRAM_USER_IDS", "123,hunter2", "ADMIN_TELEGRAM_USER_IDS must be"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			values := map[string]string{"POSTGRES_PASSWORD": "secret"}

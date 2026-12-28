@@ -5,6 +5,7 @@ import {
   For,
   Show,
 } from "solid-js";
+import { canManage } from "../api/auth";
 import { players, playersWarning, refreshPlayers } from "../api/store";
 import PlayerDrawer from "../components/PlayerDrawer";
 import {
@@ -104,16 +105,28 @@ export default function PlayersPage() {
         </div>
       </div>
 
+      <Show when={!canManage()}>
+        <p
+          role="status"
+          class="rounded-lg border border-border-subtle bg-surface-card px-4 py-2 text-sm text-text-secondary"
+        >
+          Read-only mode: you can view all player ratings and mark yourself
+          Present on the Attendance tab.
+        </p>
+      </Show>
+
       <div class="flex flex-col gap-6 lg:grid lg:grid-cols-[1fr_16rem] lg:grid-rows-[auto_1fr] lg:items-start">
-        <div class="lg:col-start-2 lg:row-start-1 lg:flex lg:justify-end">
-          <button
-            type="button"
-            onClick={() => setDrawer({ mode: "create" })}
-            class="w-full rounded-lg bg-accent-mint px-4 py-2 font-medium text-accent-on-mint lg:w-auto"
-          >
-            + Create Player
-          </button>
-        </div>
+        <Show when={canManage()}>
+          <div class="lg:col-start-2 lg:row-start-1 lg:flex lg:justify-end">
+            <button
+              type="button"
+              onClick={() => setDrawer({ mode: "create" })}
+              class="w-full rounded-lg bg-accent-mint px-4 py-2 font-medium text-accent-on-mint lg:w-auto"
+            >
+              + Create Player
+            </button>
+          </div>
+        </Show>
         <div class="stat-card min-w-0 p-4 md:p-5 lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <h2 class="text-lg font-semibold text-text-primary">Player Roster</h2>
 
@@ -174,7 +187,9 @@ export default function PlayersPage() {
                       <For each={ATTRIBUTE_META}>
                         {(meta) => <th class="table-cell">{meta.abbr}</th>}
                       </For>
-                      <th class="table-cell">Actions</th>
+                      <Show when={canManage()}>
+                        <th class="table-cell">Actions</th>
+                      </Show>
                     </tr>
                   </thead>
                   <tbody>
@@ -210,16 +225,18 @@ export default function PlayersPage() {
                               </td>
                             )}
                           </For>
-                          <td class="table-cell">
-                            <button
-                              type="button"
-                              aria-label={`Edit ${presentation.name} ${presentation.displayId}`}
-                              onClick={() => openEdit(presentation.id)}
-                              class="rounded-lg border border-border-strong px-3 py-1 text-sm text-text-secondary hover:text-text-primary"
-                            >
-                              Edit
-                            </button>
-                          </td>
+                          <Show when={canManage()}>
+                            <td class="table-cell">
+                              <button
+                                type="button"
+                                aria-label={`Edit ${presentation.name} ${presentation.displayId}`}
+                                onClick={() => openEdit(presentation.id)}
+                                class="rounded-lg border border-border-strong px-3 py-1 text-sm text-text-secondary hover:text-text-primary"
+                              >
+                                Edit
+                              </button>
+                            </td>
+                          </Show>
                         </tr>
                       )}
                     </For>

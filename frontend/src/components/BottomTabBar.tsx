@@ -27,10 +27,12 @@ function itemClass(active: boolean): string {
 
 /** Phone-only primary navigation, fixed to the bottom of the viewport. */
 export default function BottomTabBar(props: BottomTabBarProps) {
+  const gridColsClass = () =>
+    props.tabs.length === 4 ? "grid-cols-4" : "grid-cols-3";
   return (
     <nav
       aria-label="Primary navigation"
-      class="bottom-tab-bar no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-border-subtle bg-surface-card pb-[env(safe-area-inset-bottom)] md:hidden"
+      class={`bottom-tab-bar no-print fixed inset-x-0 bottom-0 z-40 grid ${gridColsClass()} border-t border-border-subtle bg-surface-card pb-[env(safe-area-inset-bottom)] md:hidden`}
     >
       <For each={props.tabs}>
         {(tab) => (

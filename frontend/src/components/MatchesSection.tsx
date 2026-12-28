@@ -1,4 +1,5 @@
 import { For, Show, createEffect, createSignal } from "solid-js";
+import { canManage } from "../api/auth";
 import { ApiClientError, deleteMatch } from "../api/client";
 import { outcomeLabel, teamLabel } from "../presentation/matches";
 import type { DraftResult, Match, MatchSession, MatchSide } from "../types";
@@ -86,24 +87,26 @@ function MatchRow(props: {
           <ScorerLines side={props.match.sides[1]} showUnknown={hasScorers()} />
         </div>
       </div>
-      <div class="no-print flex gap-2">
-        <button
-          type="button"
-          aria-label={`Edit Match ${props.match.number}`}
-          class="rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary"
-          onClick={() => props.onEdit()}
-        >
-          Edit
-        </button>
-        <button
-          type="button"
-          aria-label={`Delete Match ${props.match.number}`}
-          class="rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary"
-          onClick={() => props.onDelete()}
-        >
-          Delete
-        </button>
-      </div>
+      <Show when={canManage()}>
+        <div class="no-print flex gap-2">
+          <button
+            type="button"
+            aria-label={`Edit Match ${props.match.number}`}
+            class="rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary"
+            onClick={() => props.onEdit()}
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            aria-label={`Delete Match ${props.match.number}`}
+            class="rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary"
+            onClick={() => props.onDelete()}
+          >
+            Delete
+          </button>
+        </div>
+      </Show>
     </li>
   );
 }
@@ -200,13 +203,15 @@ export default function MatchesSection(props: MatchesSectionProps) {
     <section aria-label="Matches" class="no-print-break flex flex-col gap-4">
       <div class="flex items-center justify-between gap-3">
         <h2 class="text-lg font-semibold text-text-primary">Matches</h2>
-        <button
-          type="button"
-          class="no-print rounded bg-accent-mint px-4 py-2 text-accent-on-mint"
-          onClick={() => setForm({ match: null })}
-        >
-          Add match
-        </button>
+        <Show when={canManage()}>
+          <button
+            type="button"
+            class="no-print rounded bg-accent-mint px-4 py-2 text-accent-on-mint"
+            onClick={() => setForm({ match: null })}
+          >
+            Add match
+          </button>
+        </Show>
       </div>
 
       <StandingsTable session={props.session} />

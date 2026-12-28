@@ -1,5 +1,7 @@
 import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
+import { attendanceBadgeLabel } from "../api/attendance";
+import { authRestricted, canManage } from "../api/auth";
 import {
   draftBadgeLabel,
   drafts,
@@ -81,6 +83,13 @@ const historyIcon = (cls: string) => (
   </svg>
 );
 
+const attendanceIcon = (cls: string) => (
+  <svg {...iconProps} class={cls}>
+    <rect x="3.5" y="3" width="13" height="14.5" rx="2" />
+    <path d="M7 10.5 9.2 12.7 13.5 8" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+);
+
 function Tab(props: TabDefinition) {
   return (
     <A href={props.href} class={tabClass(props.active())}>
@@ -98,11 +107,19 @@ interface AppShellProps {
 export default function AppShell(props: AppShellProps) {
   const location = useLocation();
   const playerPoolActive = () => location.pathname === "/";
+  const attendanceActive = () => location.pathname === "/attendance";
   const builderActive = () => location.pathname === "/generate";
   const historyActive = () =>
     location.pathname === "/history" || location.pathname.startsWith("/drafts/");
 
   const [pillsOpen, setPillsOpen] = createSignal(false);
+
+  const accessPillLabel = () => {
+    if (!authRestricted()) {
+      return "Single Organizer (No Login Required)";
+    }
+    return canManage() ? "Admin Access" : "Read-Only Viewer";
+  };
 
   const tabs: TabDefinition[] = [
     {
@@ -112,6 +129,14 @@ export default function AppShell(props: AppShellProps) {
       icon: playersIcon,
       badgeLabel: playerBadgeLabel,
       active: playerPoolActive,
+    },
+    {
+      href: "/attendance",
+      label: "Attendance",
+      shortLabel: "Attend",
+      icon: attendanceIcon,
+      badgeLabel: attendanceBadgeLabel,
+      active: attendanceActive,
     },
     {
       href: "/generate",
@@ -181,7 +206,7 @@ export default function AppShell(props: AppShellProps) {
           >
             <span class="pill">Feature branch: 002-screenshot-ui-redesign</span>
             <span class="pill">{draftStatusLabel()}</span>
-            <span class="pill">Single Organizer (No Login Required)</span>
+            <span class="pill">{accessPillLabel()}</span>
           </div>
         </div>
       </header>

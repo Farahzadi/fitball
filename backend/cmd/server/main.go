@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/subtle"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -15,10 +17,13 @@ import (
 	"syscall"
 	"time"
 
+	"fitball/internal/bot"
 	"fitball/internal/config"
+	"fitball/internal/fitball"
 	"fitball/internal/httpapi"
 	"fitball/internal/migrate"
 	"fitball/internal/store"
+	"fitball/internal/telegram"
 )
 
 // Set at build time with -ldflags "-X main.version=… -X main.commit=…".
@@ -34,13 +39,77 @@ type pinger interface {
 }
 
 func newApplicationHandler(database *store.Postgres, health pinger, staticDir string) http.Handler {
+	return newApplicationHandlerWithConfig(database, health, config.Config{StaticDir: staticDir})
+}
+
+func newApplicationHandlerWithConfig(database *store.Postgres, health pinger, cfg config.Config) http.Handler {
 	mux := http.NewServeMux()
-	api := httpapi.NewRouter(database)
+	api := httpapi.NewRouterWithAuth(database, httpapi.AuthConfig{
+		BotToken:     cfg.TelegramBotToken,
+		AdminUserIDs: cfg.AdminUserIDs(),
+	})
 	mux.Handle("/api/v1", api)
 	mux.Handle("/api/v1/", api)
+	if cfg.TelegramBotToken != "" && database != nil {
+		sessionStore := bot.NewPostgresSessionStore(database.DB())
+		if err := sessionStore.EnsureSchema(context.Background()); err != nil {
+			log.Printf("WARNING: telegram session store init failed: %v", err)
+		}
+		tgClient := telegram.NewClient(cfg.TelegramBotToken, 10*time.Second)
+		inprocClient := fitball.NewInProcessClientWithMutator(api, func(req *http.Request) *http.Request {
+			return req.WithContext(httpapi.WithInternalCaller(req.Context()))
+		})
+		tgBot := bot.New(tgClient, inprocClient, bot.Options{
+			WebAppURL:     cfg.FitballWebURL,
+			SupportsWebUI: strings.HasPrefix(strings.ToLower(cfg.FitballWebURL), "https://"),
+			SessionStore:  sessionStore,
+			BotUsername:   cfg.TelegramBotUsername,
+			AdminUserIDs:  cfg.AdminUserIDs(),
+		})
+		mux.Handle("/api/telegram", telegramWebhookHandler(tgBot, cfg.TelegramWebhookSecret))
+	}
 	mux.Handle("/healthz", healthHandler(health))
-	mux.Handle("/", spaHandler(staticDir))
+	mux.Handle("/", spaHandler(cfg.StaticDir))
 	return mux
+}
+
+func telegramWebhookHandler(tgBot *bot.Bot, secret string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodGet {
+			w.WriteHeader(http.StatusOK)
+			_, _ = io.WriteString(w, `{"status":"ok","mode":"webhook"}`+"\n")
+			return
+		}
+		if r.Method != http.MethodPost {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			_, _ = io.WriteString(w, `{"error":"method not allowed"}`+"\n")
+			return
+		}
+		if secret != "" {
+			got := r.Header.Get("X-Telegram-Bot-Api-Secret-Token")
+			if subtle.ConstantTimeCompare([]byte(got), []byte(secret)) != 1 {
+				w.WriteHeader(http.StatusUnauthorized)
+				_, _ = io.WriteString(w, `{"error":"unauthorized"}`+"\n")
+				return
+			}
+		}
+		body, err := io.ReadAll(io.LimitReader(r.Body, 2<<20))
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"error":"failed to read body"}`+"\n")
+			return
+		}
+		var upd telegram.Update
+		if err := json.Unmarshal(body, &upd); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"error":"invalid update json"}`+"\n")
+			return
+		}
+		tgBot.HandleUpdate(r.Context(), upd)
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.WriteString(w, `{"ok":true}`+"\n")
+	})
 }
 
 // healthHandler reports whether the database is reachable. Details go to the
@@ -199,7 +268,7 @@ func runServe(ctx context.Context) error {
 
 	server := &http.Server{
 		Addr:              cfg.HTTPAddress,
-		Handler:           newApplicationHandler(database, database, cfg.StaticDir),
+		Handler:           newApplicationHandlerWithConfig(database, database, cfg),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
